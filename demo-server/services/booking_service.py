@@ -1,0 +1,321 @@
+"""Booking Service (booking_db + Redis lock): FR-05..FR-10, FR-14, Saga choreography.
+
+Chong dat trung 3 lop:
+  1. Redis lock theo tung slot 30 phut (SETNX, TTL 10 giay)
+  2. Rang buoc o CSDL: trigger chan khoang thoi gian giao nhau (Postgres: EXCLUDE USING gist)
+  3. Optimistic lock bang cot version
+"""
+import secrets
+import sqlite3
+import uuid
+from datetime import timedelta
+
+from common import (ANY, MESSAGING_SCHEMA, STAFF, VN_TZ, ApiError, App, CircuitBreaker, Database,
+                    call_service, every, infra, iso, now, outbox_add, parse_time, port_from_argv,
+                    start_consumer, start_outbox_relay, with_retry)
+from booking_domain import quote, state_of
+
+app = App("booking-service")
+HOLD = timedelta(minutes=10)
+NO_SHOW = timedelta(minutes=15)
+SLOT = timedelta(minutes=30)
+MAX_HOURS = {"MEETING_ROOM": 12, "HOT_DESK": 24, "PRIVATE_OFFICE": 24 * 7}
+PROVIDERS = ("VNPAY", "STRIPE", "MOMO")
+
+OVERLAP = """SELECT 1 FROM bookings WHERE space_id=NEW.space_id AND id<>NEW.id
+    AND status IN ('PENDING_HOLD','CONFIRMED','CHECKED_IN')
+    AND start_time < NEW.end_time AND end_time > NEW.start_time"""
+db = Database("booking_db", MESSAGING_SCHEMA + """
+CREATE TABLE IF NOT EXISTS bookings(
+  id TEXT PRIMARY KEY, booking_code TEXT UNIQUE NOT NULL, user_id TEXT NOT NULL, space_id TEXT NOT NULL,
+  start_time TEXT NOT NULL, end_time TEXT NOT NULL, total_amount INTEGER NOT NULL, status TEXT NOT NULL,
+  qr_token TEXT, pricing_strategy TEXT, payment_provider TEXT, refund_pct INTEGER DEFAULT 0,
+  refund_amount INTEGER DEFAULT 0, cancel_reason TEXT, version INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL, CHECK(end_time > start_time));
+CREATE INDEX IF NOT EXISTS idx_booking_slot ON bookings(space_id, start_time, end_time);
+CREATE TRIGGER IF NOT EXISTS no_double_booking BEFORE INSERT ON bookings
+WHEN EXISTS (%s) BEGIN SELECT RAISE(ABORT, 'no_double_booking'); END;
+""" % OVERLAP)
+space_breaker = CircuitBreaker()
+
+
+# ==================================================== Goi Space Service (OpenFeign)
+def get_space(space_id):
+    key = "cache:space:" + space_id
+    try:
+        status, data = space_breaker.run(lambda: with_retry(
+            lambda: call_service("space-service", "GET", "/api/v1/spaces/" + space_id)))
+        if status != 200:
+            raise ApiError(status, data["error"])
+        try:
+            infra("POST", "/redis/set", {"key": key, "value": data, "ttl": 3600})
+        except OSError:
+            pass
+        return data
+    except (OSError, ApiError) as e:
+        if isinstance(e, ApiError) and e.status != 503:
+            raise
+        try:  # fallback Redis cache
+            cached = infra("POST", "/redis/get", {"key": key})["value"]
+        except OSError:
+            cached = None
+        if cached:
+            return cached
+        raise ApiError(503, "Space Service tạm thời không phản hồi và chưa có dữ liệu cache.")
+
+
+# ========================================================================= Tien ich
+def view(b):
+    return {"id": b["id"], "bookingCode": b["booking_code"], "userId": b["user_id"], "spaceId": b["space_id"],
+            "startTime": b["start_time"], "endTime": b["end_time"], "totalAmount": b["total_amount"],
+            "status": b["status"], "qrToken": b["qr_token"], "pricingStrategy": b["pricing_strategy"],
+            "paymentProvider": b["payment_provider"], "refundPct": b["refund_pct"],
+            "refundAmount": b["refund_amount"], "cancelReason": b["cancel_reason"], "version": b["version"],
+            "createdAt": b["created_at"], "paymentUrl": "/api/v1/payments/checkout/" + b["id"]}
+
+
+def load(con, booking_id):
+    row = con.execute("SELECT * FROM bookings WHERE id=?", (booking_id,)).fetchone()
+    if not row:
+        raise ApiError(404, "Không tìm thấy đơn đặt chỗ.")
+    b = dict(row)
+    b["start"], b["end"] = parse_time(b["start_time"]), parse_time(b["end_time"])
+    return b
+
+
+def save(con, b):
+    """Lop 3 - optimistic lock: chi ghi khi version chua bi luong khac thay doi."""
+    done = con.execute(
+        "UPDATE bookings SET status=?, qr_token=?, refund_pct=?, refund_amount=?, cancel_reason=?, "
+        "version=version+1 WHERE id=? AND version=?",
+        (b["status"], b["qr_token"], b["refund_pct"], b["refund_amount"], b["cancel_reason"],
+         b["id"], b["version"])).rowcount
+    if not done:
+        raise ApiError(409, "Đơn vừa bị luồng khác cập nhật (Optimistic Lock).", blockedBy="OPTIMISTIC_LOCK")
+    b["version"] += 1
+
+
+def emit(con, event_type, b, **extra):
+    outbox_add(con, event_type, b["id"], dict({
+        "bookingId": b["id"], "bookingCode": b["booking_code"], "userId": b["user_id"],
+        "amount": b["total_amount"], "provider": b["payment_provider"]}, **extra))
+
+
+def emit_cancelled(con, b, refund_amount=None):
+    amount = b["refund_amount"] if refund_amount is None else refund_amount
+    emit(con, "booking.cancelled", b, reason=b["cancel_reason"], status=b["status"],
+         refundPct=b["refund_pct"], refundAmount=amount)
+
+
+def check_owner(req, b):
+    if b["user_id"] != req.user["sub"] and not req.has_role(*STAFF):
+        raise ApiError(403, "Đơn này không thuộc về bạn.")
+
+
+def read_slot(space_id, start_text, end_text):
+    """BR-01: boi so 30 phut, toi thieu 30 phut, Meeting Room toi da 12 gio."""
+    start, end = parse_time(start_text, "startTime"), parse_time(end_text, "endTime")
+    if end <= start:
+        raise ApiError(400, "endTime phải sau startTime.")
+    if any(t.minute % 30 or t.second or t.microsecond for t in (start, end)):
+        raise ApiError(400, "Khung giờ phải theo bội số 30 phút.")
+    if start <= now():
+        raise ApiError(400, "Không thể đặt chỗ trong quá khứ.")
+    space = get_space(str(space_id))
+    if space["status"] != "ACTIVE":
+        raise ApiError(400, "Không gian đang ngừng phục vụ.")
+    if end - start > timedelta(hours=MAX_HOURS[space["spaceType"]]):
+        raise ApiError(400, "%s chỉ được đặt tối đa %d giờ mỗi đơn." % (
+            space["spaceType"], MAX_HOURS[space["spaceType"]]))
+    return space, start, end
+
+
+def slot_keys(space_id, start, end):
+    keys = []
+    while start < end:
+        local = start.astimezone(VN_TZ)
+        keys.append("lock:space:%s:%s:%s" % (space_id, local.strftime("%Y%m%d"), local.strftime("%H%M")))
+        start += SLOT
+    return keys
+
+
+# ============================================================================== API
+@app.route("GET", "/api/v1/bookings/quote", ANY)
+def get_quote(req):
+    q = req.query
+    space, start, end = read_slot(q.get("spaceId", ""), q.get("startTime"), q.get("endTime"))
+    return quote(space["hourlyRate"], start, end, req.user["tier"], q.get("promoCode"))
+
+
+@app.route("POST", "/api/v1/bookings", ANY)
+def create(req):
+    space_id, start_text, end_text = req.need("spaceId", "startTime", "endTime")
+    provider = str(req.body.get("paymentProvider", "VNPAY")).upper()
+    if provider not in PROVIDERS:
+        raise ApiError(400, "Chưa hỗ trợ cổng thanh toán: " + provider)
+    space, start, end = read_slot(space_id, start_text, end_text)
+    price = quote(space["hourlyRate"], start, end, req.user["tier"], req.body.get("promoCode"))
+
+    keys, token = slot_keys(space["id"], start, end), secrets.token_hex(8)
+    try:
+        locked = infra("POST", "/redis/lock", {"keys": keys, "token": token, "ttl": 10})["acquired"]
+    except OSError:
+        locked = None  # Redis chet: van con lop 2 o CSDL bao ve
+    if locked is False:
+        raise ApiError(409, "Chỗ này đang được người khác giữ (Redis Lock).", blockedBy="REDIS_LOCK")
+    try:
+        b = {"id": str(uuid.uuid4()),
+             "booking_code": "WSH-%s-%s" % (start.astimezone(VN_TZ).strftime("%Y%m%d"), secrets.token_hex(3).upper()),
+             "user_id": req.user["sub"], "space_id": space["id"], "start_time": iso(start), "end_time": iso(end),
+             "total_amount": price["totalAmount"], "status": "PENDING_HOLD", "qr_token": None,
+             "pricing_strategy": price["strategy"], "payment_provider": provider, "refund_pct": 0,
+             "refund_amount": 0, "cancel_reason": None, "version": 0, "created_at": iso(now())}
+        with db.tx() as con:
+            con.execute("INSERT INTO bookings(%s) VALUES(%s)" % (",".join(b), ",".join("?" * len(b))),
+                        tuple(b.values()))
+            emit(con, "booking.created", b)
+        return 201, view(b)
+    except sqlite3.IntegrityError as e:
+        if "no_double_booking" not in str(e):
+            raise
+        raise ApiError(409, "Phòng đã có đơn trùng khung giờ (ràng buộc CSDL).", blockedBy="DB_EXCLUSION")
+    finally:
+        if locked:
+            try:
+                infra("POST", "/redis/unlock", {"keys": keys, "token": token})
+            except OSError:
+                pass  # khoa tu het han sau 10 giay
+
+
+@app.route("GET", "/api/v1/bookings", ANY)
+def list_bookings(req):
+    if req.has_role(*STAFF):
+        rows = db.query("SELECT * FROM bookings ORDER BY rowid DESC LIMIT 200")
+    else:
+        rows = db.query("SELECT * FROM bookings WHERE user_id=? ORDER BY rowid DESC LIMIT 200", (req.user["sub"],))
+    return [view(b) for b in rows]
+
+
+@app.route("GET", "/api/v1/bookings/{id}", ANY)
+def get_booking(req, booking_id):
+    with db.tx() as con:
+        b = load(con, booking_id)
+    check_owner(req, b)
+    return view(b)
+
+
+@app.route("POST", "/api/v1/bookings/{id}/checkin", ANY)
+def check_in(req, booking_id):
+    with db.tx() as con:
+        b = load(con, booking_id)
+        check_owner(req, b)
+        state_of(b).check_in(b, req.body.get("qrToken"), now())
+        save(con, b)
+    return view(b)
+
+
+@app.route("POST", "/api/v1/bookings/{id}/cancel", ANY)
+def cancel(req, booking_id):
+    with db.tx() as con:
+        b = load(con, booking_id)
+        check_owner(req, b)
+        state_of(b).cancel(b, str(req.body.get("reason") or "Khách hàng hủy đơn"), now())
+        save(con, b)
+        emit_cancelled(con, b)
+    return view(b)
+
+
+@app.route("GET", "/internal/bookings/busy")
+def busy(req):
+    rows = db.query("SELECT DISTINCT space_id FROM bookings WHERE status IN "
+                    "('PENDING_HOLD','CONFIRMED','CHECKED_IN') AND start_time<? AND end_time>?",
+                    (iso(parse_time(req.query["endTime"])), iso(parse_time(req.query["startTime"]))))
+    return [r["space_id"] for r in rows]
+
+
+@app.route("GET", "/api/v1/reports/occupancy", STAFF)
+def occupancy(req):
+    """FR-14: ty le lap day va doanh thu theo chi nhanh, loai phong (15 gio mo cua/ngay)."""
+    start = parse_time(req.query["from"], "from") if req.query.get("from") else now()
+    end = parse_time(req.query["to"], "to") if req.query.get("to") else start + timedelta(days=7)
+    if end <= start:
+        raise ApiError(400, "to phải sau from.")
+    try:
+        _, spaces = call_service("space-service", "GET", "/api/v1/spaces")
+    except OSError:
+        raise ApiError(503, "Space Service tạm thời không phản hồi.")
+    rows = db.query("SELECT * FROM bookings WHERE qr_token IS NOT NULL AND start_time<? AND end_time>?",
+                    (iso(end), iso(start)))
+    capacity_hours = max((end - start).total_seconds() / 86400, 1) * 15
+    groups = {}
+    for s in spaces:
+        g = groups.setdefault((s["branchName"], s["spaceType"]), {"spaces": 0, "hours": 0.0, "revenue": 0, "n": 0})
+        g["spaces"] += 1
+        for b in rows:
+            if b["space_id"] != s["id"]:
+                continue
+            g["revenue"] += b["total_amount"] - b["refund_amount"]
+            if b["status"] in ("CONFIRMED", "CHECKED_IN", "COMPLETED"):
+                g["n"] += 1
+                g["hours"] += (parse_time(b["end_time"]) - parse_time(b["start_time"])).total_seconds() / 3600
+    return [{"branchName": k[0], "spaceType": k[1], "bookings": g["n"], "bookedHours": g["hours"],
+             "occupancyRate": round(100 * g["hours"] / (g["spaces"] * capacity_hours), 2), "revenue": g["revenue"]}
+            for k, g in sorted(groups.items())]
+
+
+@app.route("POST", "/internal/reset")
+def reset(req):
+    with db.tx() as con:
+        for table in ("bookings", "outbox_events", "processed_events"):
+            con.execute("DELETE FROM " + table)
+    return {"ok": True}
+
+
+# ============================================================ Saga: phan ung su kien
+def on_event(con, key, data):
+    b = load(con, data["bookingId"])
+    if key == "payment.succeeded":
+        if b["status"] == "PENDING_HOLD":
+            state_of(b).confirm(b)
+            save(con, b)
+            emit(con, "booking.confirmed", b, qrToken=b["qr_token"], startTime=b["start_time"], endTime=b["end_time"])
+        elif b["status"] in ("CANCELLED", "EXPIRED"):  # tien ve sau khi da nha cho: hoan lai 100%
+            emit_cancelled(con, b, refund_amount=b["total_amount"])
+    elif key == "payment.failed" and b["status"] == "PENDING_HOLD":
+        state_of(b).cancel(b, "Thanh toán thất bại (Saga bù trừ)", now())
+        save(con, b)
+        emit_cancelled(con, b)
+    elif key == "payment.refunded" and b["status"] == "CANCELLED":
+        state_of(b).refund(b)
+        save(con, b)
+
+
+def sweep():
+    """Job nen: BR-02 het han giu cho, BR-05 no-show, tu hoan tat khi het gio."""
+    t = now()
+    jobs = [("PENDING_HOLD", "created_at", t - HOLD), ("CONFIRMED", "start_time", t - NO_SHOW),
+            ("CHECKED_IN", "end_time", t)]
+    for status, column, limit in jobs:
+        for row in db.query("SELECT id FROM bookings WHERE status=? AND %s<=?" % column, (status, iso(limit))):
+            try:
+                with db.tx() as con:
+                    b = load(con, row["id"])
+                    if b["status"] != status:
+                        continue  # replica khac da xu ly
+                    if status == "CHECKED_IN":
+                        state_of(b).complete(b)
+                        save(con, b)
+                        continue
+                    state_of(b).expire(b, "Quá 10 phút chưa thanh toán" if status == "PENDING_HOLD"
+                                       else "No-show quá 15 phút")
+                    save(con, b)
+                    emit_cancelled(con, b)
+            except ApiError:
+                pass
+
+
+if __name__ == "__main__":
+    start_outbox_relay(db, "booking-service")
+    start_consumer(db, "booking.queue", ["payment.*"], on_event)
+    every(1, sweep)
+    app.serve(port_from_argv(3))

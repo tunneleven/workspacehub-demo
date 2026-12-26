@@ -1,0 +1,24 @@
+global:
+  scrape_interval: 10s
+scrape_configs:
+  - job_name: workspacehub
+    metrics_path: /actuator/prometheus
+    dns_sd_configs: # DNS cua Docker tra ve IP cua tung replica
+      - names: [api-gateway]
+        type: A
+        port: 8080
+      - names: [user-service]
+        type: A
+        port: 8081
+      - names: [space-service]
+        type: A
+        port: 8082
+      - names: [booking-service]
+        type: A
+        port: 8083
+      - names: [payment-service]
+        type: A
+        port: 8084
+      - names: [notification-service]
+        type: A
+        port: 8085

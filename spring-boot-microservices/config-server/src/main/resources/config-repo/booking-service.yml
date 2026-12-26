@@ -1,0 +1,5 @@
+# Chinh sach dat cho, sua tai mot noi thay vi trong tung replica
+wsh:
+  booking:
+    hold-minutes: 10
+    no-show-minutes: 15
