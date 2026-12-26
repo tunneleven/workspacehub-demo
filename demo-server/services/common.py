@@ -337,12 +337,17 @@ class Request:
             raise ApiError(400, "Thiếu trường: " + ", ".join(missing))
         return [body[n] for n in names]
 
-    def has_role(self, *roles):
-        return bool(self.user) and self.user["role"] in roles
+    def can(self, permission):
+        """permission co the gom nhieu quyen cach nhau bang |, chi can mot quyen."""
+        return bool(self.user) and any(p in self.user["permissions"] for p in permission.split("|"))
 
 
-ANY = ("MEMBER", "SPACE_MANAGER", "ADMIN")
-STAFF = ("SPACE_MANAGER", "ADMIN")
+# ================================================================ RBAC
+# Vai tro gom nhung quyen nao nam trong user_db va sua duoc tren trang Quan tri. JWT mang san danh sach
+# quyen, nen cac service chi hoi "co quyen X khong" va khong can biet ten vai tro.
+BASE_PERMISSIONS = ("profile:own", "booking:own", "payment:own", "notification:own")  # vai tro nao cung co
+STAFF_PERMISSIONS = ("report:view", "booking:all", "payment:all", "notification:all", "space:manage",
+                     "branch:manage", "member:manage", "user:manage", "role:manage")
 
 
 class Server(ThreadingHTTPServer):
@@ -355,30 +360,32 @@ class App:
         self.name, self.routes = name, []
         self.port = BASE_PORT
 
-    def route(self, method, pattern, roles=None):
-        """roles=None: cong khai. Nguoc lai can JWT voi 1 trong cac role."""
+    def route(self, method, pattern, permission=None):
+        """permission=None: cong khai. Nguoc lai vai tro trong JWT phai co quyen nay."""
         regex = re.compile("^" + re.sub(r"\{\w+\}", r"([^/]+)", pattern) + "$")
 
         def deco(fn):
-            self.routes.append((method, regex, roles, fn))
+            self.routes.append((method, regex, permission, fn))
             return fn
         return deco
 
-    def authenticate(self, req, roles):
+    def authenticate(self, req, permission):
         auth = req.headers.get("Authorization") or ""
         if auth.startswith("Bearer "):
             req.user = jwt_decode(auth[7:])
-        if roles is not None:
+            if "permissions" not in req.user:
+                raise ApiError(401, "Phiên đăng nhập kiểu cũ, cần đăng nhập lại.")
+        if permission is not None:
             if not req.user:
                 raise ApiError(401, "Cần đăng nhập (thiếu JWT).")
-            if req.user["role"] not in roles:
-                raise ApiError(403, "Vai trò %s không có quyền thực hiện thao tác này." % req.user["role"])
+            if not req.can(permission):
+                raise ApiError(403, "Vai trò %s không có quyền thực hiện thao tác này." % req.user["roleName"])
 
     def dispatch(self, req):
-        for method, regex, roles, fn in self.routes:
+        for method, regex, permission, fn in self.routes:
             m = regex.match(req.path)
             if m and method == req.method:
-                self.authenticate(req, roles)
+                self.authenticate(req, permission)
                 req.params = m.groups()
                 result = fn(req, *m.groups())
                 return result if isinstance(result, tuple) else (200, result)

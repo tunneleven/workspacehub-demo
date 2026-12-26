@@ -10,7 +10,7 @@ import uuid
 from abc import ABC, abstractmethod
 from urllib.parse import urlencode
 
-from common import (ANY, MESSAGING_SCHEMA, STAFF, ApiError, App, Database, iso, now, outbox_add,
+from common import (MESSAGING_SCHEMA, ApiError, App, Database, iso, now, outbox_add,
                     port_from_argv, start_consumer, start_outbox_relay)
 
 app = App("payment-service")
@@ -109,7 +109,7 @@ def must_find(booking_id, req=None):
     rows = db.query("SELECT * FROM payment_transactions WHERE booking_id=?", (booking_id,))
     if not rows:
         raise ApiError(404, "Giao dịch chưa được khởi tạo, thử lại sau giây lát.")
-    if req and rows[0]["user_id"] != req.user["sub"] and not req.has_role(*STAFF):
+    if req and rows[0]["user_id"] != req.user["sub"] and not req.can("payment:all"):
         raise ApiError(403, "Giao dịch này không thuộc về bạn.")
     return rows[0]
 
@@ -162,7 +162,7 @@ def webhook(req, provider):
     return handle_webhook(provider, req.raw, req.headers.get("X-Signature"))
 
 
-@app.route("POST", "/api/v1/payments/sandbox/{bookingId}", ANY)
+@app.route("POST", "/api/v1/payments/sandbox/{bookingId}", "payment:own")
 def sandbox(req, booking_id):
     """Dong vai cong thanh toan: ky payload bang secret cua cong roi goi webhook."""
     p = must_find(booking_id, req)
@@ -171,14 +171,25 @@ def sandbox(req, booking_id):
     return handle_webhook(p["provider"], raw, factory.get_gateway(p["provider"]).sign(raw))
 
 
-@app.route("GET", "/api/v1/payments/checkout/{bookingId}", ANY)
+@app.route("GET", "/api/v1/payments/checkout/{bookingId}", "payment:own")
 def checkout(req, booking_id):
     return view(must_find(booking_id, req))
 
 
-@app.route("GET", "/api/v1/payments", STAFF)
+@app.route("GET", "/api/v1/payments", "payment:all")
 def transactions(req):
     return [view(p) for p in db.query("SELECT * FROM payment_transactions ORDER BY rowid DESC LIMIT 200")]
+
+
+@app.route("POST", "/internal/sample")
+def add_samples(req):
+    with db.tx() as con:
+        for s in req.body["payments"]:
+            ref, url = factory.get_gateway(s["provider"]).initiate(s["bookingId"], s["amount"])
+            con.execute("INSERT OR IGNORE INTO payment_transactions VALUES(?,?,?,?,?,?,?,?,?,?)",
+                        (str(uuid.uuid4()), s["bookingId"], s["userId"], s["provider"], s["amount"], s["status"], ref,
+                         url, s["refundAmount"], None if s["status"] == "FAILED" else s["paidAt"]))
+    return {"ok": True}
 
 
 @app.route("POST", "/internal/reset")

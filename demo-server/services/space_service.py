@@ -2,9 +2,11 @@
 
 BUILDER PATTERN: SpaceSearchCriteria.Builder
 """
+import sqlite3
+import secrets
 import uuid
 
-from common import (STAFF, ApiError, App, CircuitBreaker, Database, call_service, infra, iso,
+from common import (ApiError, App, CircuitBreaker, Database, call_service, infra, iso,
                     parse_time, port_from_argv, with_retry)
 
 app = App("space-service")
@@ -18,8 +20,19 @@ CREATE TABLE IF NOT EXISTS spaces(
   hourly_rate INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'ACTIVE');
 CREATE TABLE IF NOT EXISTS space_amenities(
   space_id TEXT NOT NULL REFERENCES spaces(id), amenity_name TEXT NOT NULL, PRIMARY KEY(space_id, amenity_name));
+CREATE TABLE IF NOT EXISTS services(
+  code TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, price INTEGER NOT NULL, unit TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'ACTIVE');
 """)
 TYPES = ("HOT_DESK", "MEETING_ROOM", "PRIVATE_OFFICE")
+UNITS = ("BOOKING", "HOUR")  # gia tinh theo don hoac theo gio
+# Dich vu cua khong gian: gia 0 la co san, gia > 0 thi khach chon them khi dat.
+# space_amenities.amenity_name chinh la services.code.
+SERVICES = [("Projector", "Máy chiếu", 0, "BOOKING"), ("Whiteboard", "Bảng trắng", 0, "BOOKING"),
+            ("VideoConf", "Họp trực tuyến", 0, "BOOKING"), ("Wifi6", "Wi-Fi 6", 0, "BOOKING"),
+            ("Monitor27", "Màn hình 27 inch", 0, "BOOKING"), ("CoffeeBar", "Quầy cà phê", 0, "BOOKING"),
+            ("Tea", "Trà và bánh", 80000, "BOOKING"), ("Printing", "In tài liệu, 50 trang", 40000, "BOOKING"),
+            ("Technician", "Kỹ thuật viên hỗ trợ", 100000, "HOUR")]
 STATUSES = ("ACTIVE", "MAINTENANCE", "INACTIVE")
 CACHE_KEY = "cache:spaces:all"
 booking_breaker = CircuitBreaker()
@@ -97,15 +110,17 @@ def seed():
                 (hp, "WorkSpaceHub Hải Phòng", "Quận Lê Chân", "Hải Phòng"),
                 (hcm, "WorkSpaceHub TP. Hồ Chí Minh", "Quận 1", "TP. Hồ Chí Minh")]
     spaces = [
-        (1, hn, "SP-A1", "Meeting Room A1 (Boardroom)", "MEETING_ROOM", 10, 150000, ["Projector", "Whiteboard", "VideoConf"]),
-        (2, hn, "SP-A2", "Hot Desk Zone B, ghế 12", "HOT_DESK", 1, 45000, ["Wifi6", "Monitor27"]),
-        (3, hn, "SP-A3", "Meeting Room A3", "MEETING_ROOM", 6, 110000, ["Projector", "Whiteboard"]),
-        (4, hp, "SP-HP1", "Meeting Room C1 (Lê Chân)", "MEETING_ROOM", 6, 120000, ["Projector", "Whiteboard"]),
-        (5, hcm, "SP-HCM1", "Private Office Suite 402", "PRIVATE_OFFICE", 8, 220000, ["Wifi6", "Whiteboard", "CoffeeBar"]),
+        (1, hn, "SP-A1", "Meeting Room A1 (Boardroom)", "MEETING_ROOM", 10, 150000, ["Projector", "Whiteboard", "VideoConf", "Tea", "Technician"]),
+        (2, hn, "SP-A2", "Hot Desk Zone B, ghế 12", "HOT_DESK", 1, 45000, ["Wifi6", "Monitor27", "Printing"]),
+        (3, hn, "SP-A3", "Meeting Room A3", "MEETING_ROOM", 6, 110000, ["Projector", "Whiteboard", "Tea"]),
+        (4, hp, "SP-HP1", "Meeting Room C1 (Lê Chân)", "MEETING_ROOM", 6, 120000, ["Projector", "Whiteboard", "Tea"]),
+        (5, hcm, "SP-HCM1", "Private Office Suite 402", "PRIVATE_OFFICE", 8, 220000, ["Wifi6", "Whiteboard", "CoffeeBar", "Printing"]),
     ]
     with db.tx() as con:
         for b in branches:
             con.execute("INSERT OR IGNORE INTO branches(id,name,address,city) VALUES(?,?,?,?)", b)
+        for s in SERVICES:
+            con.execute("INSERT OR IGNORE INTO services(code,name,price,unit) VALUES(?,?,?,?)", s)
         for n, branch, code, name, kind, cap, rate, amenities in spaces:
             sid = "20000000-0000-0000-0000-00000000000%d" % n
             con.execute("INSERT OR IGNORE INTO spaces VALUES(?,?,?,?,?,?,?,'ACTIVE')",
@@ -114,13 +129,19 @@ def seed():
                 con.execute("INSERT OR IGNORE INTO space_amenities VALUES(?,?)", (sid, a))
 
 
+def load_services():
+    return [dict(r) for r in db.query("SELECT code, name, price, unit, status FROM services ORDER BY price > 0, rowid")]
+
+
 def load_spaces():
+    active = [s for s in load_services() if s["status"] == "ACTIVE"]
     amenities = {}
     for r in db.query("SELECT * FROM space_amenities ORDER BY amenity_name"):
         amenities.setdefault(r["space_id"], []).append(r["amenity_name"])
     return [{"id": s["id"], "branchId": s["branch_id"], "branchName": s["branch_name"], "city": s["city"],
              "code": s["code"], "name": s["name"], "spaceType": s["space_type"], "capacity": s["capacity"],
-             "hourlyRate": s["hourly_rate"], "status": s["status"], "amenities": amenities.get(s["id"], [])}
+             "hourlyRate": s["hourly_rate"], "status": s["status"], "amenities": amenities.get(s["id"], []),
+             "services": [v for v in active if v["code"] in amenities.get(s["id"], [])]}
             for s in db.query("SELECT s.*, b.name AS branch_name, b.city FROM spaces s "
                               "JOIN branches b ON b.id=s.branch_id ORDER BY s.code")]
 
@@ -163,7 +184,7 @@ def branches(req):
             for b in db.query("SELECT * FROM branches ORDER BY id")]
 
 
-@app.route("POST", "/api/v1/branches", ("ADMIN",))
+@app.route("POST", "/api/v1/branches", "branch:manage")
 def create_branch(req):
     name, city = req.need("name", "city")
     bid = str(uuid.uuid4())
@@ -226,6 +247,9 @@ def save_space(req, sid, old):
             raise ApiError(400, "Chi nhánh không tồn tại.")
         if con.execute("SELECT 1 FROM spaces WHERE code=? AND id<>?", (b["code"], sid)).fetchone():
             raise ApiError(409, "Mã không gian đã tồn tại.")
+        known = {r["code"] for r in con.execute("SELECT code FROM services")}
+        if not set(map(str, b["amenities"])) <= known:
+            raise ApiError(400, "Có dịch vụ không nằm trong danh mục.")
         con.execute("DELETE FROM space_amenities WHERE space_id=?", (sid,))
         if old:
             con.execute("UPDATE spaces SET branch_id=?,code=?,name=?,space_type=?,capacity=?,hourly_rate=?,"
@@ -238,12 +262,12 @@ def save_space(req, sid, old):
     return next(s for s in load_spaces() if s["id"] == sid)
 
 
-@app.route("POST", "/api/v1/spaces", STAFF)
+@app.route("POST", "/api/v1/spaces", "space:manage")
 def create_space(req):
     return 201, save_space(req, str(uuid.uuid4()), None)
 
 
-@app.route("PUT", "/api/v1/spaces/{id}", STAFF)
+@app.route("PUT", "/api/v1/spaces/{id}", "space:manage")
 def update_space(req, sid):
     old = next((s for s in load_spaces() if s["id"] == sid), None)
     if not old:
@@ -251,7 +275,7 @@ def update_space(req, sid):
     return save_space(req, sid, old)
 
 
-@app.route("DELETE", "/api/v1/spaces/{id}", STAFF)
+@app.route("DELETE", "/api/v1/spaces/{id}", "space:manage")
 def deactivate(req, sid):
     """Ngung hoat dong (soft delete) de giu lich su dat cho."""
     with db.tx() as con:
@@ -259,6 +283,74 @@ def deactivate(req, sid):
             raise ApiError(404, "Không tìm thấy không gian.")
     evict()
     return {"id": sid, "status": "INACTIVE"}
+
+
+
+# ================================================================== Dich vu
+@app.route("GET", "/api/v1/services")
+def list_services(req):
+    links = {}
+    for r in db.query("SELECT * FROM space_amenities"):
+        links.setdefault(r["amenity_name"], []).append(r["space_id"])
+    return [dict(s, spaceIds=links.get(s["code"], [])) for s in load_services()]
+
+
+def save_service(req, old):
+    b = dict(old or {"status": "ACTIVE", "unit": "BOOKING"}, **req.body)
+    name, price, spaces = str(b.get("name") or "").strip(), b.get("price"), req.body.get("spaceIds")
+    if not 1 <= len(name) <= 60:
+        raise ApiError(400, "Tên dịch vụ cần từ 1 đến 60 ký tự.")
+    if type(price) is not int or not 0 <= price <= 100_000_000:
+        raise ApiError(400, "Giá phải là số nguyên, từ 0 trở lên.")
+    if b["unit"] not in UNITS or b["status"] not in ("ACTIVE", "INACTIVE"):
+        raise ApiError(400, "Cách tính giá hoặc trạng thái không hợp lệ.")
+    code = old["code"] if old else "SV-" + secrets.token_hex(4).upper()
+    try:
+        with db.tx() as con:
+            if old:
+                con.execute("UPDATE services SET name=?, price=?, unit=?, status=? WHERE code=?",
+                            (name, price, b["unit"], b["status"], code))
+            else:
+                con.execute("INSERT INTO services VALUES(?,?,?,?,?)", (code, name, price, b["unit"], b["status"]))
+            if spaces is not None:
+                known = {r["id"] for r in con.execute("SELECT id FROM spaces")}
+                if not isinstance(spaces, list) or not set(map(str, spaces)) <= known:
+                    raise ApiError(400, "Có không gian không tồn tại.")
+                con.execute("DELETE FROM space_amenities WHERE amenity_name=?", (code,))
+                for sid in set(spaces):
+                    con.execute("INSERT INTO space_amenities VALUES(?,?)", (sid, code))
+    except sqlite3.IntegrityError:
+        raise ApiError(409, "Đã có dịch vụ trùng tên.")
+    evict()
+    return next(s for s in list_services(req) if s["code"] == code)
+
+
+def find_service(code):
+    found = next((s for s in load_services() if s["code"] == code), None)
+    if not found:
+        raise ApiError(404, "Không tìm thấy dịch vụ.")
+    return found
+
+
+@app.route("POST", "/api/v1/services", "space:manage")
+def create_service(req):
+    return 201, save_service(req, None)
+
+
+@app.route("PUT", "/api/v1/services/{code}", "space:manage")
+def update_service(req, code):
+    return save_service(req, find_service(code))
+
+
+@app.route("DELETE", "/api/v1/services/{code}", "space:manage")
+def delete_service(req, code):
+    """Don da dat giu ban chup ten va gia dich vu nen khong bi anh huong."""
+    find_service(code)
+    with db.tx() as con:
+        con.execute("DELETE FROM space_amenities WHERE amenity_name=?", (code,))
+        con.execute("DELETE FROM services WHERE code=?", (code,))
+    evict()
+    return {"code": code}
 
 
 if __name__ == "__main__":

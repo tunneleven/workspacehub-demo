@@ -6,7 +6,7 @@
 File nay la API Gateway, dong thoi khoi dong cac service thanh TIEN TRINH RIENG:
     eureka :8761 | infra (RabbitMQ + Redis gia lap) :8762
     user :8081 | space :8082 | booking :8083, :8093, :8103 | payment :8084 | notification :8085
-Nhom 3: Vu Cong Canh, Nguyen Ngoc Tu, Le Viet Hung
+Nhom 14: Vu Cong Canh, Nguyen Ngoc Tu, Le Viet Hung
 """
 import glob
 import os
@@ -21,7 +21,7 @@ from concurrent.futures import ThreadPoolExecutor
 ROOT = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(ROOT, "services"))
 from common import (BASE_PORT, DATA_DIR, EUREKA_PORT, HOST, INFRA_PORT, ApiError, App, CircuitBreaker,  # noqa: E402
-                    Raw, call, call_service, get_offset, infra, set_offset)
+                    Raw, call, call_service, get_offset, infra, jwt_encode, set_offset)
 
 SERVICES = {  # ten -> (file, cac port)
     "user-service": ("user_service.py", [BASE_PORT + 1]),
@@ -66,10 +66,11 @@ def stop_all():
 # =============================================================== API Gateway
 gateway = App("api-gateway")
 ROUTES = [("/api/v1/auth", "user-service"), ("/api/v1/users", "user-service"),
-          ("/api/v1/branches", "space-service"), ("/api/v1/spaces", "space-service"),
+          ("/api/v1/branches", "space-service"), ("/api/v1/services", "space-service"),
+          ("/api/v1/spaces", "space-service"),
           ("/api/v1/bookings", "booking-service"), ("/api/v1/reports", "booking-service"),
           ("/api/v1/payments", "payment-service"), ("/api/v1/notifications", "notification-service")]
-PUBLIC = [("*", "/api/v1/auth/"), ("GET", "/api/v1/spaces"), ("GET", "/api/v1/branches"),
+PUBLIC = [("*", "/api/v1/auth/"), ("GET", "/api/v1/spaces"), ("GET", "/api/v1/branches"), ("GET", "/api/v1/services"),
           ("POST", "/api/v1/payments/webhook/")]
 breakers = {name: CircuitBreaker() for name in SERVICES}
 RATE, BURST = 100, 200  # token bucket: 100 request/giay, don toi da 200
@@ -86,6 +87,17 @@ def rate_limit(key):
         buckets[key] = (tokens - 1, time.time())
 
 
+def apply_current_role(req):
+    """Vai tro hoac hang vua bi doi thi ky lai JWT voi gia tri moi truoc khi chuyen tiep."""
+    try:
+        now_ = infra("POST", "/redis/get", {"key": "authz:" + req.user["sub"]})["value"]
+    except OSError:
+        return None
+    if not now_ or all(req.user.get(k) == v for k, v in now_.items()):
+        return None
+    return "Bearer " + jwt_encode(dict(req.user, **now_), max(1, req.user["exp"] - int(time.time())))
+
+
 def forward(req):
     """Dinh tuyen + xac thuc JWT + rate limit + circuit breaker + load balancing."""
     service = next((s for p, s in ROUTES if req.path == p or req.path.startswith(p + "/")), None)
@@ -97,6 +109,9 @@ def forward(req):
         raise ApiError(401, "Gateway: cần đăng nhập (thiếu JWT).")
     rate_limit(req.user["sub"] if req.user else "anonymous")
     headers = {k: req.headers[k] for k in ("Authorization", "X-Signature") if k in req.headers}
+    fresh = apply_current_role(req) if req.user else None
+    if fresh:
+        headers["Authorization"] = fresh
     try:
         return breakers[service].run(lambda: call_service(
             service, req.method, req.full_path, req.raw or None, headers, timeout=8))
@@ -172,12 +187,24 @@ def stress_test(req):
             "winner": created[0]["bookingCode"] if created else None}
 
 
+@gateway.route("POST", "/api/v1/demo/sample", "report:view")
+def demo_sample(req):
+    """Nap don mau: moi service tu ghi vao database cua minh."""
+    try:
+        _, users = call_service("user-service", "POST", "/internal/sample")
+        _, payments = call_service("booking-service", "POST", "/internal/sample", {"userIds": users}, timeout=8)
+        call_service("payment-service", "POST", "/internal/sample", {"payments": payments}, timeout=8)
+    except OSError:
+        raise ApiError(503, "Cần User, Space, Booking và Payment Service đang chạy để nạp đơn mẫu.")
+    return {"added": len(payments)}
+
+
 @gateway.route("POST", "/api/v1/demo/reset")
 def demo_reset(req):
     set_offset(0)
     infra("POST", "/internal/reset")
     skipped = []
-    for name in ("booking-service", "payment-service", "notification-service"):
+    for name in ("user-service", "booking-service", "payment-service", "notification-service"):
         try:
             call_service(name, "POST", "/internal/reset")
         except OSError:

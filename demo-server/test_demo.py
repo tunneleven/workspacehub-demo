@@ -10,6 +10,7 @@ import tempfile
 import time
 import unittest
 from datetime import datetime, timedelta, timezone
+from urllib.parse import urlencode
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 PORT = int(os.environ.get("TEST_PORT", "18080"))
@@ -47,6 +48,7 @@ class DemoTest(unittest.TestCase):
                 pass
             time.sleep(0.2)
         else:
+            cls.proc.terminate()  # setUpClass loi thi tearDownClass khong chay
             raise RuntimeError("Server không khởi động được")
         cls.tokens = {}
         for name in ("member", "gold", "manager", "admin"):
@@ -201,6 +203,120 @@ class DemoTest(unittest.TestCase):
         self.assertEqual(403, self.api("POST", "/api/v1/payments/sandbox/" + b["id"], {}, "gold")[0]
                          if self.until(lambda: self.api("GET", "/api/v1/payments/checkout/" + b["id"],
                                                         who="member")[0] == 200, "Chưa có giao dịch") else None)
+
+    def test_assign_role(self):
+        email = "staff%d@wsh.vn" % time.time_ns()
+        _, r = call(PORT, "POST", "/api/v1/auth/register", {"email": email, "password": "secret1", "fullName": "S"})
+        uid, old = r["user"]["id"], {"Authorization": "Bearer " + r["accessToken"]}
+        self.assertEqual(403, call(PORT, "GET", "/api/v1/reports/occupancy", None, old)[0])
+        change = {"role": "SPACE_MANAGER"}
+        self.assertEqual(403, self.api("PATCH", "/api/v1/users/" + uid, change, "manager")[0])
+        self.assertEqual(200, self.api("PATCH", "/api/v1/users/" + uid, change, "admin")[0])
+        self.assertEqual(200, call(PORT, "GET", "/api/v1/reports/occupancy", None, old)[0])  # JWT cu, quyen moi
+        self.api("PATCH", "/api/v1/users/" + uid, {"role": "MEMBER"}, "admin")
+        self.api("POST", "/api/v1/demo/reset")
+        self.assertEqual(403, call(PORT, "GET", "/api/v1/reports/occupancy", None, old)[0])  # thu hoi ngay
+        self.api("PATCH", "/api/v1/users/" + uid, {"membershipTier": "GOLD"}, "admin")
+        _, r = self.api("PATCH", "/api/v1/users/" + uid, change, "admin")
+        self.assertEqual("STANDARD", r["membershipTier"])  # Gold la hang cua khach, khong theo sang vai tro khac
+        self.assertEqual(400, self.api("PATCH", "/api/v1/users/" + uid, {"membershipTier": "GOLD"}, "admin")[0])
+        _, r = call(PORT, "POST", "/api/v1/auth/login", {"email": email, "password": "secret1"})
+        new = {"Authorization": "Bearer " + r["accessToken"]}
+        self.assertEqual(200, call(PORT, "GET", "/api/v1/reports/occupancy", None, new)[0])
+        self.assertEqual(403, call(PORT, "GET", "/api/v1/users", None, new)[0])
+        _, me = self.api("GET", "/api/v1/users/me", who="admin")
+        self.assertEqual(400, self.api("PATCH", "/api/v1/users/" + me["id"], {"role": "MEMBER"}, "admin")[0])
+
+    def new_user(self):
+        email = "u%d@wsh.vn" % time.time_ns()
+        _, r = call(PORT, "POST", "/api/v1/auth/register", {"email": email, "password": "secret1", "fullName": "U"})
+        return r["user"]["id"], {"Authorization": "Bearer " + r["accessToken"]}
+
+    def test_space_services(self):
+        path, t = "/api/v1/services", slot(9, 11)
+        body = {"name": "Dịch vụ %d" % time.time_ns(), "price": 50000, "unit": "HOUR", "spaceIds": [A1]}
+        self.assertEqual(403, self.api("POST", path, body, "member")[0])
+        self.assertEqual(400, self.api("POST", path, dict(body, price=-1), "manager")[0])
+        status, s = self.api("POST", path, body, "manager")
+        self.assertEqual((201, [A1]), (status, s["spaceIds"]))
+        self.assertEqual(409, self.api("POST", path, body, "manager")[0])
+        # 360.000 tien phong gio cao diem, WELCOME10 chi giam tien phong, dich vu 50.000 x 2 gio
+        query = urlencode({"spaceId": A1, **t, "promoCode": "WELCOME10", "services": s["code"]})
+        _, q = self.api("GET", "/api/v1/bookings/quote?" + query, who="member")
+        self.assertEqual((36000, 100000, 424000), (q["promoDiscount"], q["servicesAmount"], q["totalAmount"]))
+        self.assertEqual(400, self.book(space=A2, services=[s["code"]])[0])
+        self.assertEqual(400, self.book(services=["Projector"])[0])  # co san, khong tinh phi
+        status, b = self.book(services=[s["code"]])
+        self.assertEqual((201, 460000), (status, b["totalAmount"]))
+        # doi gia roi xoa: don da dat giu nguyen
+        self.assertEqual(200, self.api("PUT", path + "/" + s["code"], {"price": 90000}, "manager")[0])
+        self.assertEqual(200, self.api("DELETE", path + "/" + s["code"], who="manager")[0])
+        _, b = self.api("GET", "/api/v1/bookings/" + b["id"], who="member")
+        self.assertEqual((460000, 100000), (b["totalAmount"], b["services"][0]["amount"]))
+        self.assertEqual(400, self.book("gold", times=slot(14, 16), services=[s["code"]])[0])
+
+    def test_custom_role(self):
+        uid, h = self.new_user()
+        roles = "/api/v1/users/roles"
+        self.assertEqual(403, self.api("POST", roles, {"name": "X", "permissions": []}, "manager")[0])
+        status, role = self.api("POST", roles, {"name": "Lễ tân", "permissions": ["booking:all"]}, "admin")
+        self.assertEqual((201, "LE_TAN"), (status, role["code"]))
+        self.assertEqual(409, self.api("POST", roles, {"name": "Lễ tân", "permissions": []}, "admin")[0])
+        self.assertEqual(400, self.api("POST", roles, {"name": "Y", "permissions": ["root"]}, "admin")[0])
+        self.assertEqual(200, self.api("PATCH", "/api/v1/users/" + uid, {"role": "LE_TAN"}, "admin")[0])
+        see = lambda path: call(PORT, "GET", path, None, h)[0]
+        self.assertEqual((200, 403), (see("/api/v1/users/directory"), see("/api/v1/payments")))
+        # sua quyen cua vai tro: nguoi dang giu vai tro do nhan ngay
+        self.api("PUT", roles + "/LE_TAN", {"name": "Lễ tân", "permissions": ["payment:all", "user:manage"]}, "admin")
+        self.assertEqual((403, 200), (see("/api/v1/users/directory"), see("/api/v1/payments")))
+        # co quyen gan vai tro nhung khong duoc gan vai tro manh hon minh
+        other, _ = self.new_user()
+        self.assertEqual(403, call(PORT, "PATCH", "/api/v1/users/" + other, {"role": "ADMIN"}, h)[0])
+        self.assertEqual(409, self.api("DELETE", roles + "/LE_TAN", who="admin")[0])
+        self.assertEqual(400, self.api("DELETE", roles + "/ADMIN", who="admin")[0])
+        self.api("PATCH", "/api/v1/users/" + uid, {"role": "MEMBER"}, "admin")
+        self.assertEqual(200, self.api("DELETE", roles + "/LE_TAN", who="admin")[0])
+
+    def test_custom_tier(self):
+        uid, h = self.new_user()
+        tiers, t = "/api/v1/users/tiers", slot(9, 11)
+        self.assertEqual(403, self.api("GET", tiers, who="manager")[0])
+        self.assertEqual(400, self.api("POST", tiers, {"name": "Bạc", "discountPct": 95}, "admin")[0])
+        self.assertEqual(201, self.api("POST", tiers, {"name": "Bạc", "discountPct": 10, "noPeak": False}, "admin")[0])
+        self.assertEqual(200, self.api("PATCH", "/api/v1/users/" + uid, {"membershipTier": "BAC"}, "admin")[0])
+
+        def price():
+            path = "/api/v1/bookings/quote?" + urlencode({"spaceId": A1, **t})
+            return call(PORT, "GET", path, None, h)[1]
+        q = price()  # 300.000 + 20% cao diem - 10%
+        self.assertEqual((324000, 60000, 36000, "MemberPricingStrategy"),
+                         (q["totalAmount"], q["peakSurcharge"], q["memberDiscount"], q["strategy"]))
+        self.api("PUT", tiers + "/BAC", {"name": "Bạc", "discountPct": 20, "noPeak": True}, "admin")
+        self.assertEqual(240000, price()["totalAmount"])
+        self.assertEqual(409, self.api("DELETE", tiers + "/BAC", who="admin")[0])
+        self.assertEqual(400, self.api("DELETE", tiers + "/STANDARD", who="admin")[0])
+        self.api("PATCH", "/api/v1/users/" + uid, {"membershipTier": "STANDARD"}, "admin")
+        self.assertEqual(200, self.api("DELETE", tiers + "/BAC", who="admin")[0])
+
+    def test_sample_orders(self):
+        self.assertEqual(401, self.api("POST", "/api/v1/demo/sample")[0])
+        self.assertEqual(403, self.api("GET", "/api/v1/users/directory", who="member")[0])
+        _, mine = self.book("member")
+        status, r = self.api("POST", "/api/v1/demo/sample", {}, "manager")
+        self.assertEqual(200, status)
+        self.assertGreater(r["added"], 20)
+        self.assertEqual(0, self.api("POST", "/api/v1/demo/sample", {}, "manager")[1]["added"])
+        orders = [b for b in self.api("GET", "/api/v1/bookings", who="manager")[1] if b["id"] != mine["id"]]
+        names = {u["id"] for u in self.api("GET", "/api/v1/users/directory", who="manager")[1]}
+        paid = {p["bookingId"] for p in self.api("GET", "/api/v1/payments", who="manager")[1]}
+        self.assertTrue(all(b["bookingCode"].startswith("MAU-") and b["userId"] in names and b["id"] in paid
+                            for b in orders))
+        b = next(b for b in orders if b["status"] == "CONFIRMED")
+        self.assertEqual(200, self.api("POST", "/api/v1/bookings/%s/cancel" % b["id"], {}, "manager")[0])
+        self.api("POST", "/api/v1/demo/reset")
+        self.assertEqual([], self.api("GET", "/api/v1/bookings", who="manager")[1])
+        self.assertFalse(any("(mẫu)" in u["fullName"] for u in
+                             self.api("GET", "/api/v1/users/directory", who="manager")[1]))
 
     def test_register_and_refresh(self):
         email = "u%d@wsh.vn" % time.time_ns()

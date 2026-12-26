@@ -7,13 +7,20 @@ from common import VN_TZ, ApiError
 
 
 # ========================================================== STRATEGY: tinh gia
+PEAK_PCT = 20
+
+
 class PricingContext:
-    def __init__(self, start, tier):
+    def __init__(self, start, membership=None):
         local = start.astimezone(VN_TZ)
         minutes = local.hour * 60 + local.minute
         # BR-03: 09:00-11:30 va 14:00-17:00, thu Hai den thu Sau (xet theo gio bat dau)
         self.peak_hour = local.weekday() < 5 and (540 <= minutes < 690 or 840 <= minutes < 1020)
-        self.gold_member = tier == "GOLD"
+        m = membership or {}  # uu dai cua hang, cau hinh o User Service
+        self.tier, self.tier_name = m.get("code", "STANDARD"), m.get("name", "")
+        self.discount_pct, self.no_peak = m.get("discountPct", 0), m.get("noPeak", False)
+        self.has_benefit = self.discount_pct > 0 or self.no_peak
+        self.surcharge_pct = PEAK_PCT if self.peak_hour and not self.no_peak else 0
 
 
 class PricingStrategy(ABC):
@@ -21,48 +28,72 @@ class PricingStrategy(ABC):
     def supports(self, ctx): ...
 
     @abstractmethod
-    def calculate(self, hourly_rate, minutes): ...
+    def calculate(self, base, ctx): ...
 
 
-class GoldMemberPricingStrategy(PricingStrategy):
+class MemberPricingStrategy(PricingStrategy):
+    """Hang co uu dai: ap dung phu thu (neu hang khong duoc mien) roi moi giam gia."""
+
     def supports(self, ctx):
-        return ctx.gold_member
+        return ctx.has_benefit
 
-    def calculate(self, hourly_rate, minutes):
-        return round(hourly_rate * minutes / 60 * 0.85)
+    def calculate(self, base, ctx):
+        return round(base * (100 + ctx.surcharge_pct) / 100 * (100 - ctx.discount_pct) / 100)
+
+
+class GoldMemberPricingStrategy(MemberPricingStrategy):
+    def supports(self, ctx):
+        return ctx.tier == "GOLD" and ctx.has_benefit
 
 
 class PeakHourPricingStrategy(PricingStrategy):
     def supports(self, ctx):
-        return ctx.peak_hour and not ctx.gold_member
+        return ctx.peak_hour
 
-    def calculate(self, hourly_rate, minutes):
-        return round(hourly_rate * minutes / 60 * 1.2)
+    def calculate(self, base, ctx):
+        return round(base * (100 + PEAK_PCT) / 100)
 
 
 class StandardPricingStrategy(PricingStrategy):
     def supports(self, ctx):
-        return not ctx.peak_hour and not ctx.gold_member
+        return True
 
-    def calculate(self, hourly_rate, minutes):
-        return round(hourly_rate * minutes / 60)
+    def calculate(self, base, ctx):
+        return round(base)
 
 
-PRICING = [GoldMemberPricingStrategy(), PeakHourPricingStrategy(), StandardPricingStrategy()]
+# Chon chien luoc dau tien phu hop, nen thu tu co y nghia
+PRICING = [GoldMemberPricingStrategy(), MemberPricingStrategy(), PeakHourPricingStrategy(), StandardPricingStrategy()]
 PROMO_CODES = {"WELCOME10": 10, "PTIT20": 20}  # ma -> % giam
 
 
-def quote(hourly_rate, start, end, tier, promo_code=None):
-    ctx = PricingContext(start, tier)
+def price_services(space, codes, hours):
+    """Dich vu tinh phi khach chon them. Tra ve ban chup de luu vao don, sau nay doi gia khong anh huong."""
+    offered = {s["code"]: s for s in space.get("services", []) if s["price"] > 0}
+    if not set(codes) <= set(offered):
+        raise ApiError(400, "Phòng này không còn cung cấp dịch vụ bạn chọn.")
+    return [{"code": s["code"], "name": s["name"], "price": s["price"], "unit": s["unit"],
+             "amount": round(s["price"] * (hours if s["unit"] == "HOUR" else 1))}
+            for s in offered.values() if s["code"] in codes]
+
+
+def quote(hourly_rate, start, end, membership=None, promo_code=None, services=()):
+    ctx = PricingContext(start, membership)
     strategy = next(s for s in PRICING if s.supports(ctx))
-    minutes = int((end - start).total_seconds() // 60)
-    subtotal = strategy.calculate(hourly_rate, minutes)
+    base = hourly_rate * int((end - start).total_seconds() // 60) / 60
+    subtotal = strategy.calculate(base, ctx)
+    surcharge = round(base * ctx.surcharge_pct / 100)
     code = (promo_code or "").strip().upper()
     if code and code not in PROMO_CODES:
         raise ApiError(400, "Mã khuyến mãi không hợp lệ.")
     pct = PROMO_CODES.get(code, 0)
-    return {"strategy": type(strategy).__name__, "peakHour": ctx.peak_hour, "goldMember": ctx.gold_member,
-            "promoDiscountPct": pct, "subtotal": subtotal, "totalAmount": round(subtotal * (100 - pct) / 100)}
+    extra = sum(s["amount"] for s in services)  # hang va ma khuyen mai chi giam tien phong
+    return {"strategy": type(strategy).__name__, "peakHour": ctx.peak_hour, "goldMember": ctx.tier == "GOLD",
+            "peakSurcharge": surcharge, "memberTier": ctx.tier_name, "memberDiscountPct": ctx.discount_pct,
+            "memberDiscount": round(base) + surcharge - subtotal,
+            "promoDiscountPct": pct, "promoDiscount": subtotal - round(subtotal * (100 - pct) / 100),
+            "services": list(services), "servicesAmount": extra,
+            "subtotal": subtotal, "totalAmount": round(subtotal * (100 - pct) / 100) + extra}
 
 
 # ======================================================= STRATEGY: hoan tien BR-04

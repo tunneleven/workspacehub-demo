@@ -156,6 +156,85 @@ dialog{border:0;border-radius:12px;padding:24px;width:min(420px,92vw);color:var(
 dialog::backdrop{background:rgba(28,43,38,.45)}
 dialog p{margin:8px 0 20px}
 dialog .acts{justify-content:flex-end}
+#spaceDlg{width:min(560px,94vw)}
+#spaceForm{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}
+#spaceForm .all{grid-column:1/-1}
+#spaceForm .msg{margin:0}
+#spaceForm fieldset{border:0;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:8px 14px;font-size:14px}
+#spaceForm legend{font-size:13px;color:var(--soft);margin-bottom:8px;padding:0}
+#spaceForm fieldset label{display:flex;align-items:center;gap:8px}
+select.role,select.tier{height:34px;border:1px solid var(--line);border-radius:8px;background:#fff;padding:0 8px}
+#manage td:last-child{white-space:nowrap}
+.left th:last-child,.left td:last-child{text-align:left}
+#manage td .btn+.btn{margin-left:6px}
+
+/* Khu quan tri: menu trai, moi muc mot trang */
+main.wideview{max-width:none;padding:0}
+.adminview .bar{max-width:none}
+.admin{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:calc(100vh - var(--top,65px))}
+.side{border-right:1px solid var(--line);background:var(--mist)}
+.side>div{position:sticky;top:var(--top,65px);padding:20px 12px}
+.side button{display:flex;align-items:center;gap:10px;width:100%;border:0;border-radius:8px;background:none;padding:9px 12px;text-align:left;cursor:pointer;font-weight:500;white-space:nowrap}
+.side svg{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.side .chev{width:16px;height:16px;margin-left:auto;color:var(--soft)}
+.side [aria-expanded=true] .chev{transform:rotate(90deg)}
+.side .sub button{padding-left:42px;font-weight:400}
+.side .sub.shut{display:none}
+.side button:hover{background:#E8EFEB}
+.side [aria-current=page],.side .sub [aria-current=page]{background:var(--pine);color:#fff;font-weight:500}
+.side [aria-current=page]:hover{background:var(--pine)}
+.page{padding:28px 32px 56px;max-width:1400px;min-width:0}
+.page .head{margin-bottom:20px}
+.page .filters{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));max-width:960px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border:1px solid var(--line);border-radius:8px;margin-bottom:36px}
+.kpis div{padding:16px 20px;border-left:1px solid var(--line)}
+.kpis div:first-child{border-left:0}
+.kpis b{display:block;font-size:26px;line-height:1.3;font-weight:600;letter-spacing:-.01em}
+.two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:48px}
+.cols{display:grid;grid-template-columns:repeat(7,1fr);height:220px;border-bottom:1px solid var(--line)}
+.col{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;font-size:12.5px;outline-offset:-2px}
+.col i{width:24px;border-radius:4px 4px 0 0;background:#1E8A5F}
+.col:hover i,.col:focus i{background:var(--pine)}
+.tip{display:none;position:absolute;bottom:100%;left:50%;transform:translate(-50%,28px);background:var(--ink);color:#fff;border-radius:8px;padding:8px 12px;white-space:nowrap;z-index:5;pointer-events:none}
+.tip b{display:block;font-size:14px}
+.col:hover .tip,.col:focus .tip{display:block}
+.xax{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12.5px;color:var(--soft);padding-top:6px}
+tr.go{cursor:pointer}tr.go:hover{background:var(--mist)}
+.link{border:0;background:none;padding:0;color:var(--pine);font-weight:500;cursor:pointer;text-align:left}
+.link:hover{text-decoration:underline}
+.track.ops{background:linear-gradient(to right,var(--line) 1px,transparent 1px) 0 0/calc(100%/15) 100%}
+.block.ops{pointer-events:auto;cursor:pointer;text-align:left;border:1px solid #9CC5B1;background:var(--leaf);color:var(--pine-dark);font-weight:500;white-space:nowrap;text-overflow:ellipsis}
+.block.ops.PENDING_HOLD{background:var(--sun);border-color:#E3C65B;color:var(--sun-ink)}
+.block.ops.CHECKED_IN{background:var(--pine);border-color:var(--pine);color:#fff}
+.block.ops.COMPLETED{background:#EDF1EF;border-color:#CBD5D0;color:var(--soft)}
+.block.ops:hover{filter:brightness(.96)}
+.sample{background:var(--sun);color:var(--sun-ink);border-radius:8px;padding:10px 14px;margin-bottom:20px;font-size:14px}
+.tally{margin-bottom:8px}
+#orderDlg{width:min(680px,94vw)}
+#orderDlg .order{border:0;padding:0}
+#orderDlg .order p{margin:4px 0 0}
+#orderDlg .order .acts{justify-content:flex-start;margin-top:18px}
+.stack{display:grid;gap:14px;margin-top:18px}
+.stack .msg{margin:0}
+.stack fieldset{border:0;padding:0;margin:0;display:grid;gap:8px;font-size:14px}
+.stack legend{font-size:13px;color:var(--soft);padding:0;margin-bottom:6px}
+.tick{display:flex;align-items:center;gap:8px;font-size:14px}
+.tick input{width:17px;height:17px;accent-color:var(--pine);margin:0}
+#serviceDlg{width:min(480px,94vw)}
+.extras{border:0;padding:0;margin:14px 0 0;display:grid;gap:8px}
+.extras legend{font-size:13px;color:var(--soft);padding:0;margin-bottom:6px}
+.extras .num{margin-left:auto}
+#roleDlg{width:min(520px,94vw)}
+.acts-cell{white-space:nowrap}.acts-cell .btn+.btn{margin-left:6px}
+.page>p.lead{color:var(--soft);max-width:70ch;margin:-10px 0 20px}
+@media(max-width:1060px){.kpis{grid-template-columns:1fr 1fr}.kpis div:nth-child(3){border-left:0}.kpis div:nth-child(n+3){border-top:1px solid var(--line)}.two{grid-template-columns:minmax(0,1fr);gap:0}}
+@media(max-width:860px){
+  .admin{display:block}
+  .side{border-right:0;border-bottom:1px solid var(--line)}
+  .side>div{position:static;display:flex;gap:4px;overflow-x:auto;padding:8px 12px}
+  .side #side{display:flex;gap:4px}.side .grp{display:none}.side .sub,.side .sub.shut{display:contents}.side button,.side .sub button{width:auto;padding:9px 12px}
+  .page{padding:22px 16px 48px}
+}
 
 @media(max-width:1060px){
   .booking{grid-template-columns:minmax(0,1fr)}
@@ -212,7 +291,7 @@ dialog .acts{justify-content:flex-end}
       <label class="field">Loại không gian<select id="type"><option value="">Tất cả</option><option value="MEETING_ROOM">Phòng họp</option><option value="HOT_DESK">Bàn lẻ</option><option value="PRIVATE_OFFICE">Văn phòng riêng</option></select></label>
       <label class="field">Số người<input id="cap" type="number" min="1" value="1"></label>
       <label class="field">Giá tối đa mỗi giờ<input id="price" type="number" min="0" step="10000" placeholder="Không giới hạn"></label>
-      <label class="field">Tiện ích<select id="amenity"><option value="">Tất cả</option></select></label>
+      <label class="field">Dịch vụ có sẵn<select id="amenity"><option value="">Tất cả</option></select></label>
     </div>
     <div class="days" id="days" role="group" aria-label="Chọn ngày"></div>
     <div class="booking">
@@ -231,17 +310,98 @@ dialog .acts{justify-content:flex-end}
   </div>
 
   <div data-view="orders" hidden>
-    <div class="head"><h1 id="ordersTitle">Đơn của tôi</h1><button class="btn" data-go="book">Đặt thêm chỗ</button></div>
+    <div class="head"><h1>Đơn của tôi</h1><button class="btn" data-go="book">Đặt thêm chỗ</button></div>
     <div id="orders"></div>
   </div>
 
   <div data-view="notes" hidden><div class="head"><h1>Thông báo</h1></div><div id="notes"></div></div>
 
-  <div data-view="admin" hidden>
-    <div class="head"><h1>Quản trị</h1></div>
-    <section class="part"><h2>Công suất 7 ngày tới</h2><div class="wide"><table id="report"></table></div></section>
-    <section class="part"><h2>Không gian</h2><div class="wide"><table id="manage"></table></div></section>
-    <section class="part" id="adminOnly"><h2>Tài khoản</h2><div class="wide"><table id="users"></table></div></section>
+  <div data-view="admin" class="admin" hidden>
+    <div class="side"><div id="side" role="navigation" aria-label="Menu quản trị"></div></div>
+    <div>
+      <section class="page" data-page="overview" hidden>
+        <div class="head"><h1>Tổng quan</h1></div>
+        <div id="ovNote"></div>
+        <div class="kpis" id="ovKpi"></div>
+        <div class="two">
+          <section class="part"><h2>Doanh thu 7 ngày qua</h2><div id="ovChart"></div></section>
+          <section class="part"><h2>Sắp đến giờ check-in</h2><div class="wide"><table id="ovNext"></table></div></section>
+        </div>
+        <section class="part"><h2>Công suất 7 ngày tới</h2><div class="wide"><table id="report"></table></div></section>
+      </section>
+      <section class="page" data-page="calendar" hidden>
+        <div class="head"><h1>Lịch phòng</h1></div><div class="row" style="margin-bottom:20px">
+          <label class="field">Chi nhánh<select id="cBranch" class="branches"></select></label>
+          <button class="btn" data-act="opsday" data-step="-1">Hôm trước</button>
+          <label class="field">Ngày<input id="cDay" type="date" required></label>
+          <button class="btn" data-act="opsday" data-step="1">Hôm sau</button>
+        </div>
+        <div class="sched" id="opsGrid" tabindex="0" role="region" aria-label="Lịch các phòng trong ngày"></div>
+        <div class="legend">
+          <span><i style="background:var(--sun)"></i>Chờ thanh toán</span><span><i style="background:var(--leaf)"></i>Đã xác nhận</span>
+          <span><i style="background:var(--pine)"></i>Đang sử dụng</span><span><i style="background:#EDF1EF"></i>Hoàn tất</span>
+        </div>
+      </section>
+      <section class="page" data-page="orders" hidden>
+        <div class="head"><h1>Đơn đặt chỗ</h1></div>
+        <div class="filters">
+          <label class="field">Tìm<input id="oText" type="search" placeholder="Mã đơn, khách, phòng"></label>
+          <label class="field">Trạng thái<select id="oStatus"></select></label>
+          <label class="field">Chi nhánh<select id="oBranch" class="branches"></select></label>
+          <label class="field">Ngày sử dụng<input id="oDay" type="date"></label>
+        </div>
+        <p class="soft tally" id="oCount"></p><div class="wide"><table id="aOrders"></table></div>
+      </section>
+      <section class="page" data-page="payments" hidden>
+        <div class="head"><h1>Giao dịch</h1></div>
+        <div class="filters">
+          <label class="field">Mã đơn hoặc mã giao dịch<input id="pText" type="search"></label>
+          <label class="field">Cổng thanh toán<select id="pProvider"><option value="">Tất cả</option><option value="VNPAY">VNPay</option><option value="STRIPE">Stripe</option><option value="MOMO">MoMo</option></select></label>
+          <label class="field">Trạng thái<select id="pStatus"></select></label>
+        </div>
+        <p class="soft tally num" id="pCount"></p><div class="wide"><table id="aPays"></table></div>
+      </section>
+      <section class="page" data-page="spaces" hidden>
+        <div class="head"><h1>Không gian</h1><button class="btn main" data-act="newspace">Thêm không gian</button></div>
+        <div class="filters">
+          <label class="field">Tìm<input id="sText" type="search" placeholder="Mã hoặc tên"></label>
+          <label class="field">Chi nhánh<select id="sBranch" class="branches"></select></label>
+        </div>
+        <div class="wide"><table id="manage"></table></div>
+      </section>
+      <section class="page" data-page="services" hidden>
+        <div class="head"><h1>Dịch vụ</h1><button class="btn main" id="newService" data-act="newservice">Thêm dịch vụ</button></div>
+        <p class="lead">Dịch vụ giá 0đ là tiện ích có sẵn của phòng. Dịch vụ có giá thì khách chọn thêm khi đặt chỗ.</p>
+        <div class="wide"><table id="serviceList"></table></div>
+      </section>
+      <section class="page" data-page="branches" hidden>
+        <div class="head"><h1>Chi nhánh</h1><button class="btn main" id="newBranch" data-act="newbranch">Thêm chi nhánh</button></div>
+        <div class="wide"><table id="branchList"></table></div>
+      </section>
+      <section class="page" data-page="users" hidden>
+        <div class="head"><h1>Tài khoản</h1></div>
+        <div class="filters" style="max-width:340px"><label class="field">Tìm<input id="uText" type="search" placeholder="Tên hoặc email"></label></div>
+        <div class="wide"><table id="users"></table></div>
+      </section>
+      <section class="page" data-page="members" hidden>
+        <div class="head"><h1>Danh sách hội viên</h1></div>
+        <div class="filters" style="max-width:600px">
+          <label class="field">Tìm<input id="mText" type="search" placeholder="Tên hoặc email"></label>
+          <label class="field">Hạng<select id="mTier"><option value="">Tất cả</option></select></label>
+        </div>
+        <div class="wide"><table id="memberList"></table></div>
+      </section>
+      <section class="page" data-page="tiers" hidden>
+        <div class="head"><h1>Hạng và ưu đãi</h1><button class="btn main" id="newTier" data-act="newtier">Thêm hạng</button></div>
+        <p class="lead">Hạng quyết định giá của khách. Thay đổi áp dụng cho các đơn đặt từ lúc lưu, đơn đã đặt giữ giá cũ.</p>
+        <div class="wide"><table id="tierList"></table></div>
+      </section>
+      <section class="page" data-page="roles" hidden>
+        <div class="head"><h1>Vai trò</h1><button class="btn main" id="newRole" data-act="newrole">Thêm vai trò</button></div>
+        <p class="lead">Mọi vai trò đều đặt chỗ và quản lý được đơn của chính mình. Bảng dưới là các quyền thêm.</p>
+        <div class="wide"><table id="roles"></table></div>
+      </section>
+    </div>
   </div>
 
   <div data-view="system" hidden>
@@ -265,11 +425,65 @@ dialog .acts{justify-content:flex-end}
 </main>
 
 <footer><div class="bar">
-  <span>Đồ án INT1427, nhóm 3: Vũ Công Cảnh, Nguyễn Ngọc Tú, Lê Việt Hưng. GVHD: ThS. Lâm Duy Quý</span>
+  <span>Đồ án INT1427, nhóm 14: Vũ Công Cảnh, Nguyễn Ngọc Tú, Lê Việt Hưng. GVHD: ThS. Lâm Duy Quý</span>
   <label class="switch"><input type="checkbox" id="present">Chế độ trình bày</label>
 </div></footer>
 <div id="toast" role="status" hidden></div>
-<dialog id="ask" aria-labelledby="askTitle"><h2 id="askTitle"></h2><p id="askText"></p><form method="dialog" class="acts"><button class="btn" value="no">Giữ đơn</button><button class="btn warn" value="yes">Hủy đơn</button></form></dialog>
+<dialog id="spaceDlg" aria-labelledby="spaceTitle"><h2 id="spaceTitle"></h2>
+  <form id="spaceForm">
+    <label class="field all">Tên<input name="name" required maxlength="100"></label>
+    <label class="field">Mã<input name="code" required maxlength="20" placeholder="SP-A4"></label>
+    <label class="field">Chi nhánh<select name="branchId" required></select></label>
+    <label class="field">Loại<select name="spaceType"></select></label>
+    <label class="field">Trạng thái<select name="status"><option value="ACTIVE">Đang mở</option><option value="MAINTENANCE">Bảo trì</option><option value="INACTIVE">Ngừng dùng</option></select></label>
+    <label class="field">Sức chứa (người)<input name="capacity" type="number" min="1" max="500" required></label>
+    <label class="field">Giá mỗi giờ (đ)<input name="hourlyRate" type="number" min="1000" step="1000" required></label>
+    <fieldset class="all"><legend>Dịch vụ có sẵn</legend><div id="spaceFree" style="display:contents"></div></fieldset>
+    <fieldset class="all"><legend>Dịch vụ tính phí</legend><div id="spacePaid" style="display:contents"></div></fieldset>
+    <p class="msg all" id="spaceMsg" role="alert" hidden></p>
+    <div class="acts all"><button type="button" class="btn" data-act="closespace">Đóng</button><button class="btn main" id="spaceSave">Lưu</button></div>
+  </form>
+</dialog>
+<dialog id="orderDlg" aria-label="Chi tiết đơn"><div id="orderBox"></div><div class="acts"><button class="btn" data-act="closeorder">Đóng</button></div></dialog>
+<dialog id="branchDlg" aria-labelledby="branchTitle"><h2 id="branchTitle">Thêm chi nhánh</h2>
+  <form id="branchForm" class="stack">
+    <label class="field">Tên<input name="name" required maxlength="100" placeholder="WorkSpaceHub Đà Nẵng"></label>
+    <label class="field">Thành phố<input name="city" required maxlength="60"></label>
+    <label class="field">Địa chỉ<input name="address" required maxlength="200"></label>
+    <p class="msg" id="branchMsg" role="alert" hidden></p>
+    <div class="acts"><button type="button" class="btn" data-act="closebranch">Đóng</button><button class="btn main">Lưu</button></div>
+  </form>
+</dialog>
+<dialog id="serviceDlg" aria-labelledby="serviceTitle"><h2 id="serviceTitle"></h2>
+  <form id="serviceForm" class="stack">
+    <label class="field">Tên dịch vụ<input name="name" required maxlength="60" placeholder="Trà và bánh"></label>
+    <div class="pair" style="margin:0"><label class="field">Giá (đ), 0 là có sẵn<input name="price" type="number" min="0" max="100000000" step="1000" required></label>
+      <label class="field">Tính theo<select name="unit"><option value="BOOKING">Mỗi đơn</option><option value="HOUR">Mỗi giờ</option></select></label></div>
+    <label class="field">Trạng thái<select name="status"><option value="ACTIVE">Đang cung cấp</option><option value="INACTIVE">Tạm ngừng</option></select></label>
+    <fieldset><legend>Không gian áp dụng</legend><div id="serviceSpaces" style="display:grid;gap:8px;max-height:200px;overflow:auto"></div></fieldset>
+    <p class="msg" role="alert" hidden></p>
+    <div class="acts"><button type="button" class="btn" data-act="closedlg" data-dlg="serviceDlg">Đóng</button><button class="btn main">Lưu</button></div>
+  </form>
+</dialog>
+<dialog id="tierDlg" aria-labelledby="tierTitle"><h2 id="tierTitle"></h2>
+  <form id="tierForm" class="stack">
+    <label class="field">Tên hạng<input name="name" required maxlength="40" placeholder="Bạc"></label>
+    <label class="field">Giảm giá (%)<input name="discountPct" type="number" min="0" max="90" step="1" required></label>
+    <label class="tick"><input type="checkbox" name="noPeak">Miễn phụ thu 20% giờ cao điểm</label>
+    <p class="soft num" id="tierTry" aria-live="polite"></p>
+    <p class="msg" role="alert" hidden></p>
+    <div class="acts"><button type="button" class="btn" data-act="closedlg" data-dlg="tierDlg">Đóng</button><button class="btn main">Lưu</button></div>
+  </form>
+</dialog>
+<dialog id="roleDlg" aria-labelledby="roleTitle"><h2 id="roleTitle"></h2>
+  <form id="roleForm" class="stack">
+    <label class="field">Tên vai trò<input name="name" required maxlength="40" placeholder="Lễ tân"></label>
+    <div id="rolePerms" class="stack" style="margin:0"></div>
+    <p class="msg" role="alert" hidden></p>
+    <div class="acts"><button type="button" class="btn" data-act="closedlg" data-dlg="roleDlg">Đóng</button><button class="btn main">Lưu</button></div>
+  </form>
+</dialog>
+<dialog id="ask" aria-labelledby="askTitle"><h2 id="askTitle"></h2><p id="askText"></p><form method="dialog" class="acts"><button class="btn" value="no" id="askNo"></button><button class="btn warn" value="yes" id="askYes"></button></form></dialog>
 
 <script src="qr.js"></script>
 <script>
@@ -283,14 +497,30 @@ const date = t => new Date(t).toLocaleDateString('vi-VN', { ...TZ, weekday: 'lon
 const isoDay = t => new Date(new Date(t).getTime() + 7 * HOUR).toISOString().slice(0, 10); // ngay theo gio Viet Nam
 const label = i => `${String(OPEN + (i >> 1)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`;
 const at = (day, i) => `${day}T${label(i)}:00+07:00`;
+const PERM_GROUPS = [
+  ['Vận hành', { 'report:view': 'Xem tổng quan và báo cáo công suất', 'booking:all': 'Xem và xử lý đơn của mọi khách', 'payment:all': 'Xem mọi giao dịch', 'notification:all': 'Xem mọi thông báo' }],
+  ['Cơ sở', { 'space:manage': 'Quản lý không gian và dịch vụ', 'branch:manage': 'Quản lý chi nhánh' }],
+  ['Hội viên', { 'member:manage': 'Cấu hình hạng và gán hạng cho khách' }],
+  ['Phân quyền', { 'user:manage': 'Gán vai trò cho tài khoản', 'role:manage': 'Tạo và sửa vai trò' }]];
+const PERMS = Object.assign({}, ...PERM_GROUPS.map(g => g[1]));
+// Ban Spring Boot chi co 3 vai tro va 2 hang co dinh, khong tra ve danh sach quyen
+const MANAGER = ['report:view', 'booking:all', 'payment:all', 'notification:all', 'space:manage'];
+const FIXED_ROLES = [{ code: 'MEMBER', name: 'Thành viên', permissions: [] }, { code: 'SPACE_MANAGER', name: 'Quản lý chi nhánh', permissions: MANAGER }, { code: 'ADMIN', name: 'Quản trị viên', permissions: [...MANAGER, 'branch:manage', 'user:manage'] }];
+const permsOf = u => u.permissions || (FIXED_ROLES.find(x => x.code === u.role) || {}).permissions || [];
+const can = p => !!me && p.split('|').some(x => permsOf(me).includes(x));
+const roleName = u => u.roleName || (FIXED_ROLES.find(x => x.code === u.role) || {}).name || u.role;
 const TYPES = { MEETING_ROOM: 'Phòng họp', HOT_DESK: 'Bàn lẻ', PRIVATE_OFFICE: 'Văn phòng riêng' };
 const AMENITY = { Projector: 'Máy chiếu', Whiteboard: 'Bảng trắng', VideoConf: 'Họp trực tuyến', Wifi6: 'Wi-Fi 6', Monitor27: 'Màn hình 27 inch', CoffeeBar: 'Quầy cà phê' };
 const STATUS = { PENDING_HOLD: 'Chờ thanh toán', CONFIRMED: 'Đã xác nhận', CHECKED_IN: 'Đang sử dụng', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy', EXPIRED: 'Hết hạn', REFUNDED: 'Đã hoàn tiền' };
+const FIXED_SERVICES = Object.entries(AMENITY).map(([code, name]) => ({ code, name, price: 0, unit: 'BOOKING', status: 'ACTIVE' })); // ban Spring Boot chua co danh muc
 const EVENT = { 'booking.created': 'Tạo đơn', 'booking.confirmed': 'Xác nhận đơn', 'booking.cancelled': 'Đóng đơn', 'payment.succeeded': 'Thanh toán thành công', 'payment.failed': 'Thanh toán thất bại', 'payment.refunded': 'Hoàn tiền', 'booking.reminder': 'Nhắc lịch' };
 const DBS = { 'user-service': 'PostgreSQL user_db', 'space-service': 'PostgreSQL space_db, Redis cache', 'booking-service': 'PostgreSQL booking_db, Redis lock', 'payment-service': 'PostgreSQL payment_db', 'notification-service': 'MongoDB notif_db' };
+const PAY = { PENDING: 'Chờ thanh toán', SUCCEEDED: 'Đã thu', FAILED: 'Thất bại', CANCELLED: 'Đã hủy', REFUNDED: 'Đã hoàn tiền' };
+const GATE = { VNPAY: 'VNPay', STRIPE: 'Stripe', MOMO: 'MoMo' };
 const ACTIVE = ['PENDING_HOLD', 'CONFIRMED', 'CHECKED_IN'];
 
 let token = '', me = null, demo = false, present = false, view = 'book', offset = 0;
+let services = FIXED_SERVICES, extras = new Set(), branches = [], pays = [], people = {}, page = 'overview', detail = '';
 let allSpaces = [], rooms = [], orders = [], events = [], day = '', busy = {}, known = true;
 let pick = null;       // {room, from, to}: chi so slot, to khong bao gom
 let quote = null, quoteErr = '', provider = 'VNPAY', promo = '';
@@ -300,7 +530,8 @@ const now = () => Date.now() + offset;
 // ------------------------------------------------------------ Tien ich
 let toastTimer;
 function toast(msg, bad) {
-  const t = $('toast'); t.textContent = msg; t.className = bad ? 'bad' : ''; t.hidden = false;
+  const t = $('toast'); (document.querySelector('dialog[open]') || document.body).append(t); // hop thoai che moi thu ben ngoai no
+  t.textContent = msg; t.className = bad ? 'bad' : ''; t.hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.hidden = true, 4500);
 }
 async function api(method, path, body) {
@@ -327,22 +558,41 @@ const saved = {
   set: v => { try { v ? sessionStorage.setItem('wsh.session', JSON.stringify(v)) : sessionStorage.removeItem('wsh.session'); } catch { } },
 };
 async function enter(session) {
-  token = session.accessToken; me = session.user; saved.set({ accessToken: token, user: me });
+  token = session.accessToken; me = session.user; saved.set({ accessToken: token, refreshToken: session.refreshToken, user: me });
   $('whoName').textContent = me.fullName;
   go('book'); drawPanel();
   try {
-    const [br, sp] = await Promise.all([api('GET', '/branches'), api('GET', '/spaces')]);
+    const [br, sp, sv] = await Promise.all([api('GET', '/branches'), api('GET', '/spaces'), api('GET', '/services').catch(() => FIXED_SERVICES)]);
+    fillServices(sv);
     allSpaces = sp;
-    $('branch').innerHTML = '<option value="">Tất cả</option>' + br.map(b => `<option value="${b.id}">${esc(b.city)}</option>`).join('');
+    fillBranches(br);
     $('sRoom').innerHTML = sp.map(s => `<option value="${s.id}">${esc(s.code)}</option>`).join('');
     await Promise.all([loadRooms(), loadAvail(), refresh(true)]);
   } catch (e) { if (me) toast(e.message, true); }
 }
+const svcPrice = x => x.price ? vnd(x.price) + (x.unit === 'HOUR' ? '/giờ' : '/đơn') : 'Có sẵn';
+const svcName = code => (services.find(x => x.code === code) || {}).name || AMENITY[code] || code;
+const freeOf = r => r.services ? r.services.filter(x => !x.price).map(x => x.name) : r.amenities.map(svcName);
+const paidOf = r => (r.services || []).filter(x => x.price > 0);
+function fillServices(list) {
+  services = list; const v = $('amenity').value;
+  put('amenity', '<option value="">Tất cả</option>' + list.filter(x => !x.price && x.status === 'ACTIVE').map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join(''));
+  $('amenity').value = [...$('amenity').options].some(o => o.value === v) ? v : '';
+}
+function fillBranches(list) {
+  if (JSON.stringify(list) === JSON.stringify(branches)) return;
+  branches = list;
+  const opts = list.map(b => `<option value="${b.id}">${esc(list.filter(x => x.city === b.city).length > 1 ? b.name : b.city)}</option>`).join('');
+  ['branch', 'cBranch', 'oBranch', 'sBranch'].forEach(id => { const v = $(id).value; $(id).innerHTML = '<option value="">Tất cả</option>' + opts; $(id).value = v; });
+  $('spaceForm').elements.branchId.innerHTML = opts;
+}
 function logout(msg) {
   token = ''; me = null; saved.set(null); availSeq++; roomsSeq++; quoteSeq++;
   orders = []; events = []; pick = quote = null; promo = ''; openFlows.clear();
-  ['orders', 'notes', 'report', 'manage', 'users'].forEach(id => put(id, ''));
-  if ($('ask').open) $('ask').close('no');
+  pays = []; people = {}; page = 'overview'; detail = ''; opened.clear(); opened.add('ops');
+  ['orders', 'notes', 'side', 'ovNote', 'ovKpi', 'ovChart', 'ovNext', 'report', 'opsGrid', 'aOrders', 'oCount', 'aPays', 'pCount', 'manage', 'serviceList', 'branchList', 'users', 'roles', 'memberList', 'tierList', 'orderBox'].forEach(id => put(id, ''));
+  document.querySelectorAll('.page input[type=search], #oDay').forEach(i => i.value = '');
+  closeDialogs();
   $('password').value = ''; $('loginMsg').textContent = msg || ''; $('loginMsg').hidden = !msg;
   go('login'); $('email').focus();
 }
@@ -356,13 +606,14 @@ $('loginForm').onsubmit = async e => {
 // ------------------------------------------------------------ Dieu huong
 function go(name) {
   $('account').hidden = !me;
-  const tabs = !me ? [] : [['book', 'Đặt chỗ'], ['orders', me && me.role !== 'MEMBER' ? 'Đơn đặt chỗ' : 'Đơn của tôi'], ['notes', 'Thông báo'],
-    ...(me && me.role !== 'MEMBER' ? [['admin', 'Quản trị']] : []), ...(present ? [['system', 'Hệ thống']] : [])];
+  const tabs = !me ? [] : [['book', 'Đặt chỗ'], ['orders', 'Đơn của tôi'], ['notes', 'Thông báo'],
+    ...(myPages().length ? [['admin', 'Quản trị']] : []), ...(present ? [['system', 'Hệ thống']] : [])];
   view = !me ? 'login' : tabs.some(t => t[0] === name) ? name : 'book';
-  const waiting = orders.filter(o => o.status === 'PENDING_HOLD').length;
+  const waiting = orders.filter(o => me && o.userId === me.id && o.status === 'PENDING_HOLD').length;
   put('nav', tabs.map(([k, t]) => `<button data-go="${k}" ${k === view ? 'aria-current="page"' : ''}>${t}${k === 'orders' && waiting ? `<span class="count" title="Đơn chờ thanh toán">${waiting}</span>` : ''}</button>`).join(''));
   document.querySelectorAll('[data-view]').forEach(e => e.hidden = e.dataset.view !== view);
-  $('ordersTitle').textContent = me && me.role !== 'MEMBER' ? 'Đơn đặt chỗ' : 'Đơn của tôi';
+  document.body.classList.toggle('adminview', view === 'admin'); document.querySelector('main').classList.toggle('wideview', view === 'admin');
+  if (view === 'admin') drawSide();
   $('presentBar').hidden = !(present && demo && me);
 }
 
@@ -418,7 +669,7 @@ async function loadAvail() {
   drawSched();
 }
 const free = (id, a, b) => { for (let i = a; i < b; i++) if (taken(id, i)) return false; return true; };
-function setPick(p) { pick = p; quote = null; quoteErr = ''; drawSched(); drawPanel(); if (p) loadQuote(); }
+function setPick(p) { if (!p || !pick || p.room !== pick.room) extras.clear(); pick = p; quote = null; quoteErr = ''; drawSched(); drawPanel(); if (p) loadQuote(); }
 function setDay(d) { day = d; pick = null; quote = null; busy = {}; drawDays(); drawSched(); drawPanel(); loadAvail(); }
 
 let quoteTimer, quoteSeq = 0;
@@ -427,7 +678,7 @@ function loadQuote() {
   quoteTimer = setTimeout(async () => {
     if (!pick) return;
     let q = null, err = '';
-    try { q = await api('GET', '/bookings/quote?' + qs({ spaceId: pick.room, startTime: at(day, pick.from), endTime: at(day, pick.to), promoCode: promo })); }
+    try { q = await api('GET', '/bookings/quote?' + qs({ spaceId: pick.room, startTime: at(day, pick.from), endTime: at(day, pick.to), promoCode: promo, services: [...extras].join(',') })); }
     catch (e) { err = e.message; }
     if (seq === quoteSeq) { quote = q; quoteErr = err; drawBill(); }
   }, 180);
@@ -436,11 +687,12 @@ function drawPanel() {
   const r = pick && rooms.find(x => x.id === pick.room);
   if (!r) return put('panel', '<h2>Chưa chọn khung giờ</h2><p class="soft">Kéo trên hàng của phòng để chọn giờ, hoặc bấm vào tên phòng để chọn khung giờ trống gần nhất.</p>');
   const opts = (a, b, v) => Array.from({ length: b - a }, (_, k) => `<option value="${a + k}" ${a + k === v ? 'selected' : ''}>${label(a + k)}</option>`).join('');
-  put('panel', `<h2>${esc(r.name)}</h2><p class="soft">${TYPES[r.spaceType]} tại ${esc(r.city)}, ${r.capacity} người</p><p class="soft">${r.amenities.map(a => esc(AMENITY[a] || a)).join(', ')}</p>
+  put('panel', `<h2>${esc(r.name)}</h2><p class="soft">${TYPES[r.spaceType]} tại ${esc(r.city)}, ${r.capacity} người</p><p class="soft">${freeOf(r).map(esc).join(', ')}</p>
     <p style="margin-top:14px;font-weight:500">${esc(date(at(day, pick.from)))}</p>
     <div class="pair" style="margin-top:8px"><label class="field">Từ<select id="pFrom" class="num">${opts(0, SLOTS, pick.from)}</select></label><label class="field">Đến<select id="pTo" class="num">${opts(pick.from + 1, SLOTS + 1, pick.to)}</select></label></div>
     <label class="field">Thanh toán qua<select id="provider">${[['VNPAY', 'VNPay'], ['STRIPE', 'Stripe'], ['MOMO', 'MoMo']].map(([v, t]) => `<option value="${v}" ${v === provider ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
     <label class="field">Mã khuyến mãi<input id="promo" value="${esc(promo)}" autocomplete="off" placeholder="Không bắt buộc"></label>
+    ${paidOf(r).length ? `<fieldset class="extras"><legend>Dịch vụ thêm</legend>${paidOf(r).map(x => `<label class="tick"><input type="checkbox" class="extra" value="${esc(x.code)}" ${extras.has(x.code) ? 'checked' : ''}><span>${esc(x.name)}</span><span class="soft num">${svcPrice(x)}</span></label>`).join('')}</fieldset>` : ''}
     <div id="bill"></div>`);
   drawBill();
 }
@@ -449,10 +701,12 @@ function drawBill() {
   let html = '';
   if (quoteErr) html = `<p class="msg">${esc(quoteErr)}</p>`;
   else if (quote) {
-    const h = (pick.to - pick.from) / 2, base = h * r.hourlyRate, diff = quote.subtotal - base;
+    const h = (pick.to - pick.from) / 2, base = h * r.hourlyRate, diff = quote.subtotal - base, tiered = quote.memberDiscount !== undefined;
     html = `<div class="bill num"><div><span>${String(h).replace('.', ',')} giờ × ${vnd(r.hourlyRate)}</span><span>${vnd(base)}</span></div>
-      ${diff > 0 ? `<div><span>Giờ cao điểm +20%</span><span>${vnd(diff)}</span></div>` : diff < 0 ? `<div><span>Ưu đãi hạng Gold 15%</span><span>−${vnd(-diff)}</span></div>` : ''}
-      ${quote.promoDiscountPct ? `<div><span>Mã giảm ${quote.promoDiscountPct}%</span><span>−${vnd(quote.subtotal - quote.totalAmount)}</span></div>` : ''}
+      ${tiered ? (quote.peakSurcharge ? `<div><span>Giờ cao điểm +20%</span><span>${vnd(quote.peakSurcharge)}</span></div>` : '') + (quote.memberDiscount ? `<div><span>Ưu đãi hạng ${esc(quote.memberTier)} ${quote.memberDiscountPct}%</span><span>−${vnd(quote.memberDiscount)}</span></div>` : '')
+        : diff > 0 ? `<div><span>Giờ cao điểm +20%</span><span>${vnd(diff)}</span></div>` : diff < 0 ? `<div><span>Ưu đãi hạng Gold 15%</span><span>−${vnd(-diff)}</span></div>` : ''}
+      ${quote.promoDiscountPct ? `<div><span>Mã giảm ${quote.promoDiscountPct}%</span><span>−${vnd(quote.promoDiscount ?? quote.subtotal - quote.totalAmount)}</span></div>` : ''}
+      ${(quote.services || []).map(x => `<div><span>${esc(x.name)}${x.unit === 'HOUR' ? `, ${String(h).replace('.', ',')} giờ` : ''}</span><span>${vnd(x.amount)}</span></div>`).join('')}
       <div class="sum"><span>Tổng</span><span>${vnd(quote.totalAmount)}</span></div>${present ? `<div class="tech">Cách tính: ${esc(quote.strategy)}</div>` : ''}</div>`;
   } else html = '<p class="soft" style="margin:16px 0">Đang tính giá</p>';
   const b = $('bill'); b.innerHTML = html + `<button class="btn main" data-act="book" ${quote ? '' : 'disabled'}>Giữ chỗ</button><p class="soft" style="margin-top:10px">Chỗ được giữ 10 phút để bạn thanh toán. Hủy trước 24 giờ được hoàn toàn bộ.</p>`;
@@ -492,6 +746,7 @@ $('sched').addEventListener('click', e => {
 $('panel').addEventListener('change', e => {
   const v = e.target.value;
   if (e.target.id === 'provider') provider = v;
+  if (e.target.classList.contains('extra')) { e.target.checked ? extras.add(v) : extras.delete(v); quote = null; drawBill(); loadQuote(); }
   if (e.target.id === 'promo') { promo = v.trim(); quote = null; drawBill(); loadQuote(); }
   if (e.target.id === 'pFrom' || e.target.id === 'pTo') {
     const id = e.target.id, p = { ...pick };
@@ -502,20 +757,21 @@ $('panel').addEventListener('change', e => {
   }
 });
 async function hold() {
-  const body = { spaceId: pick.room, startTime: at(day, pick.from), endTime: at(day, pick.to), paymentProvider: provider, promoCode: promo };
+  const body = { spaceId: pick.room, startTime: at(day, pick.from), endTime: at(day, pick.to), paymentProvider: provider, promoCode: promo, ...(extras.size && { services: [...extras] }) };
   try {
     const b = await api('POST', '/bookings', body);
-    pick = null; quote = null; drawPanel(); toast(`Đã giữ chỗ ${b.bookingCode}. Thanh toán trong 10 phút.`);
+    pick = null; quote = null; extras.clear(); drawPanel(); toast(`Đã giữ chỗ ${b.bookingCode}. Thanh toán trong 10 phút.`);
     await refresh(true); go('orders'); scrollTo(0, 0); loadAvail();
-  } catch (e) { toast(e.status === 409 ? 'Khung giờ này vừa có người đặt. Chọn giờ khác nhé.' : e.message, true); loadAvail(); }
+  } catch (e) { toast(e.status === 409 ? 'Khung giờ này vừa có người đặt. Chọn giờ khác nhé.' : e.message, true); loadAvail(); if (e.status === 400) loadRooms().then(() => { $('panel')._html = ''; drawPanel(); }); }
 }
 
 // ------------------------------------------------------------ Don dat cho
 const REFUND = o => { const h = (new Date(o.startTime) - now()) / HOUR; return h >= 24 ? 100 : h >= 2 ? 50 : 0; };
-function orderRow(o) {
+function orderRow(o, staffView) {
   const s = allSpaces.find(x => x.id === o.spaceId) || {}, a = [], id = `data-id="${o.id}"`;
   if (o.status === 'PENDING_HOLD') {
-    a.push(`<button class="btn main" data-act="pay" ${id}>Thanh toán ${vnd(o.totalAmount)}</button>`, `<button class="btn warn" data-act="cancel" ${id}>Hủy đơn</button>`);
+    if (!staffView) a.push(`<button class="btn main" data-act="pay" ${id}>Thanh toán ${vnd(o.totalAmount)}</button>`);
+    a.push(`<button class="btn warn" data-act="cancel" ${id}>Hủy đơn</button>`);
     if (present) a.push(`<button class="btn" data-act="payfail" ${id}>Thử thanh toán lỗi</button>`, `<button class="btn" data-act="early" ${id}>Thử check-in sớm</button>`);
   }
   if (o.status === 'CONFIRMED') {
@@ -528,10 +784,12 @@ function orderRow(o) {
       <div class="top"><h2>${esc(s.name || 'Phòng')}</h2><span class="st ${o.status}">${STATUS[o.status] || o.status}</span>${o.status === 'PENDING_HOLD' ? `<span class="soft num" data-until="${new Date(o.createdAt).getTime() + 600e3}"></span>` : ''}</div>
       <p class="num">${esc(date(o.startTime))}, ${time(o.startTime)} đến ${time(o.endTime)}</p>
       <p class="soft">${esc(s.city)}. Mã đơn ${esc(o.bookingCode)}${present ? `. ${o.status}, version ${o.version}` : ''}</p>
+      ${(o.services || []).length ? `<p class="soft">Dịch vụ thêm: ${o.services.map(x => `${esc(x.name)} ${vnd(x.amount)}`).join(', ')}</p>` : ''}
       ${o.cancelReason ? `<p class="soft">Lý do đóng: ${esc(o.cancelReason)}</p>` : ''}
-      ${o.status === 'CONFIRMED' && o.qrToken ? `<div class="pass">${qrSvg(o.qrToken, 104)}<p class="soft">Đưa mã này khi đến nơi.<br>Check-in từ 15 phút trước đến 15 phút sau giờ bắt đầu.</p></div>` : ''}
+      ${staffView ? `<p style="margin-top:10px">Khách: <b style="font-weight:600">${esc(who(o))}</b>${people[o.userId] ? ` <span class="soft">${esc(people[o.userId].email)}</span>` : ''}</p>` : ''}
+      ${!staffView && o.status === 'CONFIRMED' && o.qrToken ? `<div class="pass">${qrSvg(o.qrToken, 104)}<p class="soft">Đưa mã này khi đến nơi.<br>Check-in từ 15 phút trước đến 15 phút sau giờ bắt đầu.</p></div>` : ''}
       ${a.length ? `<div class="acts">${a.join('')}</div>` : ''}</div>
-    <div class="price num"><b>${vnd(o.totalAmount)}</b><br><small>${esc({ VNPAY: 'VNPay', STRIPE: 'Stripe', MOMO: 'MoMo' }[o.paymentProvider] || o.paymentProvider)}</small>${o.refundPct ? `<br><small>Hoàn ${o.refundPct}%: ${vnd(o.refundAmount)}</small>` : ''}</div>
+    <div class="price num"><b>${vnd(o.totalAmount)}</b><br><small>${esc(GATE[o.paymentProvider] || o.paymentProvider)}</small>${o.refundPct ? `<br><small>Hoàn ${o.refundPct}%: ${vnd(o.refundAmount)}</small>` : ''}</div>
     ${present && flow.length ? `<details class="flow" data-flow="${o.id}" ${openFlows.has(o.id) ? 'open' : ''}><summary>Diễn biến qua các service (${flow.length} sự kiện)</summary><ol>${flow.map(e => `<li><span class="num">${esc(e.at)}</span> ${EVENT[e.routingKey] || ''} <span class="soft">${esc(e.routingKey)}, từ ${esc(e.publisher)}${e.queues.length ? ' tới ' + e.queues.map(esc).join(', ') : ''}</span></li>`).join('')}</ol></details>` : ''}</article>`;
 }
 document.addEventListener('toggle', e => { const id = e.target.dataset && e.target.dataset.flow; if (id && e.target.isConnected) e.target.open ? openFlows.add(id) : openFlows.delete(id); }, true);
@@ -539,11 +797,13 @@ function tick() {
   document.querySelectorAll('[data-until]').forEach(e => { const s = Math.max(0, Math.floor((e.dataset.until - now()) / 1000)); e.textContent = s ? `Giữ chỗ còn ${s / 60 | 0}:${String(s % 60).padStart(2, '0')}` : 'Đang giải phóng chỗ'; });
 }
 function askCancel(o) {
-  const paid = o.status === 'CONFIRMED', pct = REFUND(o), d = $('ask');
-  $('askTitle').textContent = 'Hủy đơn ' + o.bookingCode + '?';
-  $('askText').textContent = !paid ? 'Bạn chưa thanh toán nên không mất phí.' : pct ? `Bạn được hoàn ${pct}%, tức ${vnd(o.totalAmount * pct / 100)}.` : 'Còn dưới 2 giờ là đến giờ bắt đầu nên đơn này không được hoàn tiền.';
-  d.returnValue = ''; d.showModal();
-  d.onclose = () => { if (d.returnValue === 'yes') act(() => api('POST', `/bookings/${o.id}/cancel`, { reason: 'Khách hàng hủy đơn' }), r => r.refundPct ? `Đã hủy đơn, hoàn ${vnd(r.refundAmount)}` : 'Đã hủy đơn').then(loadAvail); };
+  const paid = o.status === 'CONFIRMED', pct = REFUND(o), sub = o.userId === me.id ? 'Bạn' : 'Khách';
+  ask('Hủy đơn ' + o.bookingCode + '?', !paid ? sub + ' chưa thanh toán nên không mất phí.' : pct ? `${sub} được hoàn ${pct}%, tức ${vnd(o.totalAmount * pct / 100)}.` : 'Còn dưới 2 giờ là đến giờ bắt đầu nên đơn này không được hoàn tiền.', 'Giữ đơn', 'Hủy đơn',
+    () => act(() => api('POST', `/bookings/${o.id}/cancel`, { reason: o.userId === me.id ? 'Khách hàng hủy đơn' : 'Nhân viên hủy đơn' }), r => r.refundPct ? `Đã hủy đơn, hoàn ${vnd(r.refundAmount)}` : 'Đã hủy đơn').then(loadAvail));
+}
+function ask(title, text, no, yes, run) {
+  const d = $('ask'); $('askTitle').textContent = title; $('askText').textContent = text; $('askNo').textContent = no; $('askYes').textContent = yes;
+  d.returnValue = ''; d.showModal(); d.onclose = () => { if (d.returnValue === 'yes') run(); };
 }
 
 // ------------------------------------------------------------ Thao tac
@@ -551,7 +811,38 @@ const clock = body => act(() => api('POST', '/demo/clock', body), r => 'Giờ h�
 const jump = (t, minutes) => clock({ at: new Date(new Date(t).getTime() + minutes * 60000).toISOString() });
 const pay = (o, success) => act(() => api('POST', '/payments/sandbox/' + o.id, { success }), success ? 'Đã thanh toán' : 'Thanh toán thất bại, đơn sẽ tự hủy').then(loadAvail);
 const checkin = (o, qrToken) => act(() => api('POST', `/bookings/${o.id}/checkin`, { qrToken }), 'Đã check-in');
+// ------------------------------------------------------------ Them, sua khong gian
+let editing = null;
+function openSpace(s) {
+  const f = $('spaceForm').elements; editing = s || null;
+  $('spaceTitle').textContent = s ? 'Sửa ' + s.code : 'Thêm không gian';
+  $('spaceForm').reset(); $('spaceMsg').hidden = true;
+  if (s) ['name', 'code', 'branchId', 'spaceType', 'status', 'capacity', 'hourlyRate'].forEach(k => f[k].value = s[k]);
+  const tick = x => `<label><input type="checkbox" value="${esc(x.code)}" ${s && s.amenities.includes(x.code) ? 'checked' : ''}>${esc(x.name)}${x.price ? `, ${svcPrice(x)}` : ''}${x.status === 'ACTIVE' ? '' : ' (tạm ngừng)'}</label>`;
+  $('spaceFree').innerHTML = services.filter(x => !x.price).map(tick).join(''); $('spacePaid').innerHTML = services.filter(x => x.price).map(tick).join('');
+  $('spacePaid').parentNode.hidden = !services.some(x => x.price);
+  $('spaceDlg').showModal(); f.name.focus();
+}
+$('spaceForm').onsubmit = async e => {
+  e.preventDefault(); const f = e.target.elements, s = editing, b = $('spaceSave'); b.disabled = true; $('spaceMsg').hidden = true;
+  const body = { name: f.name.value.trim(), code: f.code.value.trim().toUpperCase(), branchId: f.branchId.value, spaceType: f.spaceType.value, status: f.status.value, capacity: +f.capacity.value, hourlyRate: +f.hourlyRate.value,
+    amenities: [...document.querySelectorAll('#spaceForm fieldset input:checked')].map(i => i.value) };
+  try {
+    if (!body.name || !body.code) throw new Error('Nhập tên và mã không gian.');
+    await (s ? api('PUT', '/spaces/' + s.id, body) : api('POST', '/spaces', body));
+    $('spaceDlg').close(); toast(s ? 'Đã lưu ' + body.code : 'Đã thêm ' + body.code);
+    await staff(); await Promise.all([loadRooms(), loadAvail()]);
+    $('sRoom').innerHTML = allSpaces.map(x => `<option value="${x.id}">${esc(x.code)}</option>`).join('');
+  } catch (err) { $('spaceMsg').textContent = err.message; $('spaceMsg').hidden = false; }
+  b.disabled = false;
+};
 const ACTS = {
+  newspace: () => openSpace(), closespace: () => $('spaceDlg').close(),
+  editspace: (_, d) => openSpace(allSpaces.find(s => s.id === d.id)),
+  newbranch: () => { $('branchForm').reset(); $('branchMsg').hidden = true; $('branchDlg').showModal(); }, closebranch: () => $('branchDlg').close(),
+  detail: (_, d) => { detail = d.id; drawDetail(); $('orderDlg').showModal(); }, closeorder: () => $('orderDlg').close(),
+  opsday: (_, d) => { $('cDay').value = new Date(new Date($('cDay').value + 'T00:00Z').getTime() + d.step * DAY).toISOString().slice(0, 10); drawAdmin(); },
+  sample: () => act(() => api('POST', '/demo/sample'), r => `Đã nạp ${r.added} đơn mẫu`).then(loadAvail),
   logout: () => logout(),
   book: hold, pay: o => pay(o, true), payfail: o => pay(o, false), cancel: askCancel, stress,
   checkin: o => checkin(o, o.qrToken), early: o => checkin(o, 'x'),
@@ -561,11 +852,26 @@ const ACTS = {
   clear: () => { ['branch', 'type', 'price', 'amenity'].forEach(i => $(i).value = ''); $('cap').value = 1; loadRooms(); },
   service: (_, d) => act(() => api('POST', `/demo/services/${d.name}/${d.to}`), (d.to === 'stop' ? 'Đã tắt ' : 'Đang bật ') + d.name),
   space: (_, d) => act(() => api('PUT', '/spaces/' + d.id, { status: d.to }), 'Đã cập nhật').then(loadRooms),
-  tier: (_, d) => act(() => api('PATCH', '/users/' + d.id, { membershipTier: d.to }), 'Đã đổi hạng, có hiệu lực từ lần đăng nhập sau'),
+  group: (_, d) => { opened.has(d.group) ? opened.delete(d.group) : opened.add(d.group); drawSide(); },
+  closedlg: (_, d) => $(d.dlg).close(),
+  newservice: () => openService(), editservice: (_, d) => openService(services.find(x => x.code === d.code)),
+  delservice: (_, d) => ask(`Xóa dịch vụ ${d.name}?`, 'Dịch vụ sẽ được gỡ khỏi mọi phòng. Đơn đã đặt vẫn giữ dịch vụ và giá cũ.', 'Giữ lại', 'Xóa dịch vụ', () => act(() => api('DELETE', '/services/' + d.code), 'Đã xóa ' + d.name).then(loadRooms)),
+  newtier: () => openTier(), edittier: (_, d) => openTier(tiers.find(x => x.code === d.code)),
+  deltier: (_, d) => ask(`Xóa hạng ${d.name}?`, 'Hạng đã xóa không khôi phục được.', 'Giữ lại', 'Xóa hạng', () => act(() => api('DELETE', '/users/tiers/' + d.code), 'Đã xóa hạng ' + d.name)),
+  newrole: () => openRole(), editrole: (_, d) => openRole(roles.find(x => x.code === d.code)),
+  delrole: (_, d) => ask(`Xóa vai trò ${d.name}?`, 'Vai trò đã xóa không khôi phục được.', 'Giữ lại', 'Xóa vai trò', () => act(() => api('DELETE', '/users/roles/' + d.code), 'Đã xóa vai trò ' + d.name)),
 };
+// Doi vai tro o trang Tai khoan, doi hang o trang Hoi vien
+[['users', '.role', 'role', 'Đã đổi vai trò'], ['memberList', '.tier', 'membershipTier', 'Đã đổi hạng']].forEach(([table, sel, key, ok]) => $(table).addEventListener('change', async e => {
+  const s = e.target.closest(sel); if (!s) return; s.disabled = true;
+  const done = await act(() => api('PATCH', '/users/' + s.dataset.id, { [key]: s.value }), ok);
+  if (!done) s.value = s.dataset.was;
+  s.disabled = false;
+}));
 document.addEventListener('click', async e => {
-  const b = e.target.closest('[data-act],[data-go],[data-day]'); if (!b || b.disabled) return;
+  const b = e.target.closest('[data-act],[data-go],[data-day],[data-page-to]'); if (!b || b.disabled) return;
   if (b.dataset.go) { go(b.dataset.go); return refresh(true); }
+  if (b.dataset.pageTo) { page = b.dataset.pageTo; go('admin'); drawAdmin(); scrollTo(0, 0); return refresh(true); }
   if (b.dataset.day) return setDay(b.dataset.day);
   b.disabled = true;
   try { await ACTS[b.dataset.act](orders.find(o => o.id === b.dataset.id), b.dataset); } finally { b.disabled = false; }
@@ -600,10 +906,27 @@ async function refresh(force) {
   if (running) { await running; if (!force) return; }
   running = pull().catch(() => { }); await running; running = null;
 }
+// Quan tri vien vua doi vai tro hoac hang cua minh: lay JWT moi roi ve lai giao dien
+async function applyRole(u) {
+  const who = token, s = saved.get() || {}, moved = u.role !== me.role, perms = JSON.stringify(permsOf(u)) !== JSON.stringify(permsOf(me)), tier = u.membershipTier !== me.membershipTier;
+  const r = s.refreshToken ? await api('POST', '/auth/refresh', { refreshToken: s.refreshToken }).catch(() => null) : null;
+  if (!me || who !== token) return;
+  if (r) token = r.accessToken;
+  me = u;
+  saved.set({ accessToken: token, refreshToken: r ? r.refreshToken : s.refreshToken, user: me });
+  if (moved || perms) closeDialogs();
+  const rank = u.membership ? u.membership.name : u.membershipTier;
+  toast(moved ? 'Vai trò của bạn vừa đổi thành ' + roleName(me) : perms ? 'Quyền của bạn vừa được cập nhật' : tier ? 'Hạng của bạn vừa đổi thành ' + rank : `Ưu đãi hạng ${rank} vừa thay đổi`);
+  go(view); loadQuote();
+}
+const rights = u => JSON.stringify([u.role, u.permissions, u.membershipTier, u.membership]);
 async function pull() {
   if (!me) return;
   const who = token;
   const get = p => api('GET', p).catch(e => e);
+  const u = await get('/users/me');
+  if (who !== token) return;
+  if (u.id && rights(u) !== rights(me)) { await applyRole(u); return pull(); }
   const [bk, nt, info, svc] = await Promise.all([get('/bookings'), view === 'notes' ? get('/notifications') : null, demo ? get('/demo/info') : null, view === 'system' ? get('/system/services') : null]);
   if (who !== token) return;
   if (info && info.events) {
@@ -613,30 +936,211 @@ async function pull() {
     put('events', events.map(e => `<div><b>${EVENT[e.routingKey] || esc(e.routingKey)}</b> <span class="soft num">${esc(e.at)}</span><br><span class="soft">${esc(e.routingKey)}, từ ${esc(e.publisher)} tới ${e.queues.map(esc).join(', ') || 'không service nào'}. Đơn ${esc(e.payload.bookingCode || e.payload.bookingId.slice(0, 8))}</span></div>`).join('') || '<div class="soft">Chưa có sự kiện. Đặt một chỗ để xem các service trao đổi với nhau.</div>');
   }
   if (Array.isArray(bk)) orders = bk;
-  put('orders', !Array.isArray(bk) ? `<p class="msg">${esc(bk.message)}</p>` : bk.map(orderRow).join('') || '<div class="empty"><b>Chưa có đơn nào</b>Chọn phòng và khung giờ để đặt chỗ đầu tiên.<br><button class="btn" data-go="book">Xem lịch phòng</button></div>');
+  put('orders', !Array.isArray(bk) ? `<p class="msg">${esc(bk.message)}</p>` : bk.filter(o => o.userId === me.id).map(o => orderRow(o)).join('') || '<div class="empty"><b>Chưa có đơn nào</b>Chọn phòng và khung giờ để đặt chỗ đầu tiên.<br><button class="btn" data-go="book">Xem lịch phòng</button></div>');
   if (nt) put('notes', !Array.isArray(nt) ? `<p class="msg">${esc(nt.message)} Đặt chỗ và thanh toán vẫn dùng được.</p>` : nt.map(n => `<div class="note"><span class="soft num">${new Date(n.sentAt).toLocaleString('vi-VN', { ...TZ, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span><div><h3>${EVENT[n.event] || esc(n.event)}</h3><p>${esc(n.message)}</p>${present ? `<p class="tech">${esc(n.event)}, kênh ${esc(n.channel)}, ${esc(n.deliveryStatus)}</p>` : ''}</div></div>`).join('') || '<div class="empty"><b>Chưa có thông báo</b>Xác nhận đặt chỗ và nhắc lịch sẽ hiện ở đây.</div>');
   if (Array.isArray(svc)) put('services', '<tr><th>Service</th><th>Trạng thái</th><th>Bản sao</th><th>Cơ sở dữ liệu</th><th>Circuit breaker</th><th></th></tr>' + svc.map(s => {
     const up = s.status === 'UP';
     return `<tr><td><b style="font-weight:600">${esc(s.name)}</b></td><td class="${up ? 'up' : 'down'}">${up ? 'Đang chạy' : 'Đã tắt'}</td><td class="num">${s.instances.length}${s.instances.length ? ` <span class="soft">(${s.instances.map(i => ':' + i.port).join(', ')})</span>` : ''}</td>
       <td>${demo ? DBS[s.name].replace(/PostgreSQL|MongoDB/, 'SQLite').replace(/Redis (\w+)/, '$1 Redis giả lập') : DBS[s.name]}</td><td>${esc(s.circuit || '')}</td><td>${demo ? `<button class="btn small" data-act="service" data-name="${s.name}" data-to="${up ? 'stop' : 'start'}">${up ? 'Tắt thử' : 'Bật lại'}</button>` : ''}</td></tr>`;
   }).join(''));
-  if (view === 'admin' && me.role !== 'MEMBER') await staff();
+  if (view === 'admin') await staff();
   if (who !== token) return;
   go(view); drawDays(); drawSched(); tick();
 }
-async function staff() {
-  try {
-    const rep = await api('GET', '/reports/occupancy');
-    put('report', '<tr><th>Chi nhánh</th><th>Loại</th><th>Lấp đầy</th><th>Số đơn</th><th>Doanh thu</th></tr>' + rep.map(r => `<tr class="num"><td>${esc(r.branchName)}</td><td>${TYPES[r.spaceType]}</td><td>${String(r.occupancyRate).replace('.', ',')}%<span class="meter"><i style="width:${Math.min(100, r.occupancyRate)}%"></i></span></td><td>${r.bookings}</td><td>${vnd(r.revenue)}</td></tr>`).join(''));
-    allSpaces = await api('GET', '/spaces');
-    put('manage', '<tr><th>Mã</th><th>Tên</th><th>Giá mỗi giờ</th><th>Trạng thái</th><th></th></tr>' + allSpaces.map(s => `<tr class="num"><td>${esc(s.code)}</td><td>${esc(s.name)}</td><td>${vnd(s.hourlyRate)}</td><td>${{ ACTIVE: 'Đang mở', MAINTENANCE: 'Bảo trì', INACTIVE: 'Ngừng dùng' }[s.status]}</td><td><button class="btn small" data-act="space" data-id="${s.id}" data-to="${s.status === 'ACTIVE' ? 'MAINTENANCE' : 'ACTIVE'}">${s.status === 'ACTIVE' ? 'Bảo trì' : 'Mở lại'}</button></td></tr>`).join(''));
-    $('adminOnly').hidden = me.role !== 'ADMIN';
-    if (me.role === 'ADMIN') {
-      const us = await api('GET', '/users');
-      put('users', '<tr><th>Email</th><th>Vai trò</th><th>Hạng</th><th></th></tr>' + us.map(u => `<tr><td>${esc(u.email)}</td><td>${{ MEMBER: 'Thành viên', SPACE_MANAGER: 'Quản lý chi nhánh', ADMIN: 'Quản trị viên' }[u.role]}</td><td>${u.membershipTier === 'GOLD' ? 'Gold' : 'Thường'}</td><td><button class="btn small" data-act="tier" data-id="${u.id}" data-to="${u.membershipTier === 'GOLD' ? 'STANDARD' : 'GOLD'}">${u.membershipTier === 'GOLD' ? 'Chuyển hạng thường' : 'Nâng lên Gold'}</button></td></tr>`).join(''));
-    }
-  } catch (e) { if (me) put('report', `<tr><td class="msg">${esc(e.message)}</td></tr>`); }
+// ------------------------------------------------------------ Quan tri
+const MENU = [
+  { key: 'overview', name: 'Tổng quan', need: 'report:view', icon: 'M4 13h6V4H4zM4 20h6v-4H4zM14 20h6v-9h-6zM14 4v4h6V4z' },
+  { group: 'ops', name: 'Vận hành', icon: 'M4 6h16v14H4zM4 10.5h16M8 3v4M16 3v4', items: [['calendar', 'Lịch phòng', 'booking:all'], ['orders', 'Đơn đặt chỗ', 'booking:all'], ['payments', 'Giao dịch', 'payment:all']] },
+  { group: 'place', name: 'Cơ sở', icon: 'M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3', items: [['spaces', 'Không gian', 'space:manage'], ['services', 'Dịch vụ', 'space:manage'], ['branches', 'Chi nhánh', 'space:manage|branch:manage']] },
+  { group: 'member', name: 'Hội viên', icon: 'M12 14a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM8.500 13 7 21l5-2.500L17 21l-1.500-8', items: [['members', 'Danh sách hội viên', 'member:manage'], ['tiers', 'Hạng và ưu đãi', 'member:manage']] },
+  { group: 'access', name: 'Phân quyền', icon: 'M12 3l7 3v5c0 4.500-3 8-7 10-4-2-7-5.500-7-10V6zM9 12l2 2 4-4', items: [['users', 'Tài khoản', 'user:manage'], ['roles', 'Vai trò', 'role:manage']] }];
+const opened = new Set(['ops']);
+const myPages = () => MENU.flatMap(m => m.items ? m.items.map(i => [i[0], i[2], m.group]) : [[m.key, m.need]]).filter(i => can(i[1]));
+const SPACE_ST = { ACTIVE: 'Đang mở', MAINTENANCE: 'Bảo trì', INACTIVE: 'Ngừng dùng' };
+const who = o => (people[o.userId] || {}).fullName || 'Khách ' + String(o.userId).slice(0, 8);
+const room = o => allSpaces.find(s => s.id === o.spaceId) || {};
+const shortDay = t => new Date(t).toLocaleDateString('vi-VN', { ...TZ, day: '2-digit', month: '2-digit' });
+const net = p => ({ SUCCEEDED: p.amount, REFUNDED: p.amount - p.refundAmount })[p.status] || 0;
+const none = (n, text) => `<tr><td colspan="${n}" class="empty">${text}</td></tr>`;
+const st = (k, text) => `<span class="st ${k}">${text}</span>`;
+let fixedServices = false, fixedLists = false, report = [], accounts = [], members = [], roles = [], tiers = [], staffErr = '';
+function closeDialogs() { ['spaceDlg', 'branchDlg', 'serviceDlg', 'orderDlg', 'tierDlg', 'roleDlg', 'ask'].forEach(id => { if ($(id).open) $(id).close('no'); }); }
+function drawSide() {
+  const mine = myPages(); if (!mine.length) return;
+  if (!mine.some(i => i[0] === page)) { page = mine[0][0]; if (mine[0][2]) opened.add(mine[0][2]); }
+  const svg = (d, c) => `<svg viewBox="0 0 24 24" aria-hidden="true" class="${c || ''}"><path d="${d}"/></svg>`;
+  const link = (k, text, icon) => `<button data-page-to="${k}" ${k === page ? 'aria-current="page"' : ''}>${icon || ''}${text}</button>`;
+  const on = document.activeElement, back = $('side').contains(on) && (on.dataset.pageTo ? `[data-page-to="${on.dataset.pageTo}"]` : `[data-group="${on.dataset.group}"]`);
+  put('side', MENU.map(m => {
+    if (!m.items) return can(m.need) ? link(m.key, m.name, svg(m.icon)) : '';
+    const items = m.items.filter(i => can(i[2])), open = opened.has(m.group);
+    return items.length ? `<button class="grp" data-act="group" data-group="${m.group}" aria-expanded="${open}">${svg(m.icon)}${m.name}${svg('M9 6l6 6-6 6', 'chev')}</button><div class="sub ${open ? '' : 'shut'}">${items.map(i => link(i[0], i[1])).join('')}</div>` : '';
+  }).join(''));
+  if (back && !$('side').contains(document.activeElement)) { const b = $('side').querySelector(back); if (b) b.focus(); } // ve lai menu khong lam mat focus
+  document.querySelectorAll('[data-page]').forEach(e => e.hidden = e.dataset.page !== page);
 }
+// Chi tai du lieu cua trang dang mo
+async function staff() {
+  const mine = token, at = page, need = (...p) => p.includes(at);
+  staffErr = '';
+  const get = (path, ok) => api('GET', path).then(d => { if (mine === token) ok(d); }, e => { staffErr = staffErr || e.message; });
+  // Ban Spring Boot khong co API vai tro va hang: dung danh sach co dinh, chi xem
+  const old = (path, ok, fixed) => api('GET', path).then(d => { if (mine === token) { ok(d); fixedLists = false; } }, e => { if (mine !== token) return; if (e.status === 404 || e.status === 405) { ok(fixed); fixedLists = true; } else staffErr = e.message; });
+  await Promise.all([
+    get('/spaces', d => allSpaces = d),
+    need('branches', 'spaces') && get('/branches', fillBranches),
+    need('spaces', 'services') && api('GET', '/services').then(d => { if (mine === token) { fillServices(d); fixedServices = false; } }, e => { if (e.status === 404) fixedServices = true; else staffErr = staffErr || e.message; }),
+    need('overview') && get('/reports/occupancy', d => report = d),
+    need('overview', 'payments') && can('payment:all') && get('/payments', d => pays = d),
+    need('overview', 'calendar', 'orders') && can('booking:all') && api('GET', '/users/directory').then(d => { if (mine === token) people = Object.fromEntries(d.map(u => [u.id, u])); }, () => { }), // thieu ten khach thi van xem duoc don
+    need('users') && get('/users', d => accounts = d),
+    need('users', 'roles') && old('/users/roles', d => roles = d, FIXED_ROLES),
+    need('members') && api('GET', '/users/members').catch(e => e.status === 404 || e.status === 405 ? api('GET', '/users') : Promise.reject(e)).then(d => { if (mine === token) members = d.filter(u => u.role === 'MEMBER'); }, e => { staffErr = e.message; }),
+    need('members', 'tiers') && old('/users/tiers', d => tiers = d, [{ code: 'STANDARD', name: 'Thường', discountPct: 0, noPeak: false, locked: true }, { code: 'GOLD', name: 'Gold', discountPct: 15, noPeak: true }]),
+  ]);
+  if (mine === token && at === page) drawAdmin();
+}
+function drawAdmin() {
+  if (!myPages().some(i => i[0] === page)) return;
+  DRAW[page]();
+  if ($('orderDlg').open) drawDetail();
+}
+function drawDetail() {
+  const o = orders.find(x => x.id === detail);
+  put('orderBox', o ? orderRow(o, true) : '<p>Đơn này không còn trong danh sách.</p>'); tick();
+}
+const DRAW = {
+  overview() {
+    const today = isoDay(now()), days = Array.from({ length: 7 }, (_, i) => isoDay(now() - (6 - i) * DAY));
+    const recent = orders.filter(o => days.includes(isoDay(o.createdAt))), dead = recent.filter(o => ['CANCELLED', 'REFUNDED'].includes(o.status)).length;
+    const cols = days.map(d => { const l = pays.filter(p => p.paidAt && isoDay(p.paidAt) === d && net(p) > 0); return { d, n: l.length, v: l.reduce((s, p) => s + net(p), 0) }; });
+    const sum = cols.reduce((s, c) => s + c.v, 0), max = Math.max(...cols.map(c => c.v), 1);
+    const hours = report.reduce((s, r) => s + r.bookedHours, 0), cap = allSpaces.length * 105, pc = x => (Math.round(x * 10) / 10).toLocaleString('vi-VN') + '%';
+    const samples = orders.filter(o => o.bookingCode.startsWith('MAU-')).length;
+    const seeAll = can('booking:all');
+    put('ovNote', staffErr ? `<p class="msg">${esc(staffErr)} Số liệu dưới đây có thể chưa đủ.</p>` : samples ? `<p class="sample">Số liệu đang gồm ${samples} đơn mẫu, mã bắt đầu bằng MAU.</p>`
+      : demo && seeAll && !orders.length ? '<div class="empty" style="padding-top:0"><b>Chưa có đơn nào</b>Nạp đơn mẫu để xem các trang quản trị khi có dữ liệu.<br><button class="btn" data-act="sample">Nạp đơn mẫu</button></div>' : '');
+    const seeOrders = can('booking:all'), seeMoney = can('payment:all');
+    $('ovChart').parentNode.hidden = !seeMoney; $('ovNext').closest('section').hidden = !seeOrders;
+    put('ovKpi', [seeMoney && [vnd(sum), 'Doanh thu 7 ngày qua, đã trừ hoàn tiền'], seeOrders && [recent.length, 'Đơn tạo trong 7 ngày qua'], [cap ? pc(100 * hours / cap) : '0%', 'Lấp đầy 7 ngày tới'], seeOrders && [recent.length ? pc(100 * dead / recent.length) : '0%', `Tỷ lệ hủy, ${dead} trên ${recent.length} đơn`]]
+      .filter(Boolean).map(([v, l]) => `<div><b>${v}</b><span class="soft">${l}</span></div>`).join(''));
+    const short = v => !v ? '0' : v >= 1e6 ? (Math.round(v / 1e4) / 100).toLocaleString('vi-VN') + ' tr' : Math.round(v / 1e3) + ' k';
+    put('ovChart', `<div class="cols">${cols.map(c => `<div class="col" tabindex="0" role="img" aria-label="${shortDay(c.d)}: ${vnd(c.v)}, ${c.n} giao dịch"><span>${short(c.v)}</span><i style="height:${c.v ? Math.max(3, c.v / max * 180) : 0}px"></i><span class="tip"><b>${vnd(c.v)}</b>${shortDay(c.d)}, ${c.n} giao dịch</span></div>`).join('')}</div><div class="xax">${cols.map(c => `<span>${c.d === today ? 'Hôm nay' : shortDay(c.d)}</span>`).join('')}</div>`);
+    const next = orders.filter(o => o.status === 'CONFIRMED').sort((a, b) => new Date(a.startTime) - new Date(b.startTime)).slice(0, 6);
+    put('ovNext', next.length ? '<tr><th>Khách</th><th>Phòng</th><th>Giờ bắt đầu</th></tr>' + next.map(o => `<tr><td><button class="link" data-act="detail" data-id="${o.id}">${esc(who(o))}</button></td><td>${esc(room(o).code)}</td><td class="num">${time(o.startTime)}, ${isoDay(o.startTime) === today ? 'hôm nay' : shortDay(o.startTime)}</td></tr>`).join('') : none(3, 'Không có đơn nào đang chờ check-in.'));
+    put('report', '<tr><th>Chi nhánh</th><th>Loại</th><th>Lấp đầy</th><th>Số đơn</th><th>Doanh thu</th></tr>' + report.map(r => `<tr class="num"><td>${esc(r.branchName)}</td><td>${TYPES[r.spaceType]}</td><td>${String(r.occupancyRate).replace('.', ',')}%<span class="meter"><i style="width:${Math.min(100, r.occupancyRate)}%"></i></span></td><td>${r.bookings}</td><td>${vnd(r.revenue)}</td></tr>`).join(''));
+  },
+  calendar() {
+    const d = $('cDay').value; if (!d) return;
+    const t0 = new Date(at(d, 0)).getTime(), slot = t => Math.max(0, Math.min(SLOTS, (new Date(t).getTime() - t0) / (HOUR / 2)));
+    const list = allSpaces.filter(s => !$('cBranch').value || s.branchId === $('cBranch').value);
+    const show = orders.filter(o => [...ACTIVE, 'COMPLETED'].includes(o.status) && slot(o.endTime) > slot(o.startTime));
+    put('opsGrid', `<div class="line"><div class="corner">Phòng</div><div class="hours num">${Array.from({ length: 15 }, (_, h) => `<span>${OPEN + h}:00</span>`).join('')}</div></div>` + (list.map(s => `<div class="line"><div class="room" style="cursor:default"><b>${esc(s.name)}</b><small>${esc(s.code)}, ${s.status === 'ACTIVE' ? esc(s.city) : SPACE_ST[s.status].toLowerCase()}</small></div>
+      <div class="track ops">${show.filter(o => o.spaceId === s.id).map(o => { const a = slot(o.startTime), b = slot(o.endTime), tx = `${who(o)}, ${time(o.startTime)} đến ${time(o.endTime)}, ${STATUS[o.status]}`; return `<button class="block ops ${o.status}" data-act="detail" data-id="${o.id}" title="${esc(tx)}" aria-label="${esc(tx)}" style="left:calc(${a}/${SLOTS}*100% + 1px);width:calc(${b - a}/${SLOTS}*100% - 2px)">${esc(who(o))}<br><span class="num">${time(o.startTime)} - ${time(o.endTime)}</span></button>`; }).join('')}</div></div>`).join('') || '<div class="empty">Chi nhánh này chưa có phòng.</div>'));
+  },
+  orders() {
+    const q = $('oText').value.trim().toLowerCase(), s = $('oStatus').value, b = $('oBranch').value, d = $('oDay').value;
+    const list = orders.filter(o => (!s || o.status === s) && (!b || room(o).branchId === b) && (!d || isoDay(o.startTime) === d) && (!q || [o.bookingCode, who(o), (people[o.userId] || {}).email, room(o).code, room(o).name].join(' ').toLowerCase().includes(q)));
+    put('oCount', `${list.length} đơn${orders.length >= 200 ? ', chỉ tính 200 đơn mới nhất' : ''}`);
+    put('aOrders', '<tr><th>Mã đơn</th><th>Khách</th><th>Phòng</th><th>Thời gian</th><th>Trạng thái</th><th>Số tiền</th></tr>' + (list.map(o => `<tr class="num"><td><button class="link" data-act="detail" data-id="${o.id}">${esc(o.bookingCode)}</button></td><td>${esc(who(o))}</td><td>${esc(room(o).code)}<br><small>${esc(room(o).city)}</small></td><td>${shortDay(o.startTime)}, ${time(o.startTime)} - ${time(o.endTime)}</td><td>${st(o.status, STATUS[o.status] || o.status)}</td><td>${vnd(o.totalAmount)}</td></tr>`).join('') || none(6, 'Không có đơn nào khớp bộ lọc.')));
+  },
+  payments() {
+    const q = $('pText').value.trim().toLowerCase(), g = $('pProvider').value, s = $('pStatus').value, code = p => (orders.find(o => o.id === p.bookingId) || {}).bookingCode;
+    const list = pays.filter(p => (!g || p.provider === g) && (!s || p.status === s) && (!q || [code(p), p.providerRef].join(' ').toLowerCase().includes(q)));
+    const got = list.filter(p => ['SUCCEEDED', 'REFUNDED'].includes(p.status)).reduce((a, p) => a + p.amount, 0), back = list.reduce((a, p) => a + (p.status === 'REFUNDED' ? p.refundAmount : 0), 0);
+    put('pCount', staffErr ? esc(staffErr) : `${list.length} giao dịch. Đã thu ${vnd(got)}, đã hoàn ${vnd(back)}, còn lại ${vnd(got - back)}.`);
+    put('aPays', '<tr><th>Mã giao dịch</th><th>Đơn</th><th>Cổng</th><th>Thanh toán lúc</th><th>Trạng thái</th><th>Đã hoàn</th><th>Số tiền</th></tr>' + (list.map(p => `<tr class="num"><td>${esc(p.providerRef)}</td><td>${code(p) ? `<button class="link" data-act="detail" data-id="${p.bookingId}">${esc(code(p))}</button>` : ''}</td><td>${esc(GATE[p.provider] || p.provider)}</td><td>${p.paidAt ? `${shortDay(p.paidAt)}, ${time(p.paidAt)}` : ''}</td><td>${st({ SUCCEEDED: 'CONFIRMED', PENDING: 'PENDING_HOLD', FAILED: 'CANCELLED' }[p.status] || '', PAY[p.status] || p.status)}</td><td>${p.refundAmount ? vnd(p.refundAmount) : ''}</td><td>${vnd(p.amount)}</td></tr>`).join('') || none(7, 'Không có giao dịch nào khớp bộ lọc.')));
+  },
+  spaces() {
+    const q = $('sText').value.trim().toLowerCase(), b = $('sBranch').value;
+    const list = allSpaces.filter(s => (!b || s.branchId === b) && (!q || (s.code + ' ' + s.name).toLowerCase().includes(q)));
+    put('manage', '<tr><th>Mã</th><th>Tên</th><th>Chi nhánh</th><th>Loại</th><th>Sức chứa</th><th>Giá mỗi giờ</th><th>Trạng thái</th><th></th></tr>' + (list.map(s => `<tr class="num"><td>${esc(s.code)}</td><td>${esc(s.name)}</td><td>${esc(s.city)}</td><td>${TYPES[s.spaceType]}</td><td>${s.capacity}</td><td>${vnd(s.hourlyRate)}</td><td>${st({ ACTIVE: 'CONFIRMED', MAINTENANCE: 'PENDING_HOLD' }[s.status] || '', SPACE_ST[s.status])}</td><td><button class="btn small" data-act="editspace" data-id="${s.id}">Sửa</button><button class="btn small" data-act="space" data-id="${s.id}" data-to="${s.status === 'ACTIVE' ? 'MAINTENANCE' : 'ACTIVE'}">${s.status === 'ACTIVE' ? 'Bảo trì' : 'Mở lại'}</button></td></tr>`).join('') || none(8, 'Không có không gian nào khớp bộ lọc.')));
+  },
+  services() {
+    $('newService').hidden = fixedServices;
+    put('serviceList', '<tr><th>Dịch vụ</th><th>Giá</th><th>Không gian áp dụng</th><th>Trạng thái</th><th></th></tr>' + (services.map(x => {
+      const at = allSpaces.filter(s => s.amenities.includes(x.code));
+      return `<tr class="num"><td>${esc(x.name)}</td><td>${svcPrice(x)}</td><td>${at.map(s => esc(s.code)).join(', ') || '<span class="soft">Chưa gắn phòng nào</span>'}</td><td>${x.status === 'ACTIVE' ? st('CONFIRMED', 'Đang cung cấp') : st('', 'Tạm ngừng')}</td><td class="acts-cell">${fixedServices ? '' : `<button class="btn small" data-act="editservice" data-code="${esc(x.code)}">Sửa</button><button class="btn small warn" data-act="delservice" data-code="${esc(x.code)}" data-name="${esc(x.name)}">Xóa</button>`}</td></tr>`;
+    }).join('') || none(5, 'Chưa có dịch vụ nào.')));
+  },
+  branches() {
+    $('newBranch').hidden = !can('branch:manage');
+    put('branchList', '<tr><th>Tên</th><th>Thành phố</th><th>Địa chỉ</th><th>Giờ mở cửa</th><th>Số không gian</th></tr>' + branches.map(b => `<tr class="num"><td>${esc(b.name)}</td><td>${esc(b.city)}</td><td>${esc(b.address)}</td><td>${esc(String(b.openTime || '07:00').slice(0, 5))} - ${esc(String(b.closeTime || '22:00').slice(0, 5))}</td><td>${allSpaces.filter(s => s.branchId === b.id).length}</td></tr>`).join(''));
+  },
+  users() {
+    const q = $('uText').value.trim().toLowerCase(), list = accounts.filter(u => (u.fullName + ' ' + u.email).toLowerCase().includes(q));
+    put('users', '<tr><th>Họ tên</th><th>Email</th><th>Vai trò</th></tr>' + (list.map(u => `<tr><td>${esc(u.fullName)}</td><td>${esc(u.email)}</td><td>${u.id === me.id ? esc(roleName(u)) + ' (bạn)' : `<select class="role" data-id="${u.id}" data-was="${esc(u.role)}" aria-label="Vai trò của ${esc(u.email)}">${roles.map(x => `<option value="${esc(x.code)}"${x.code === u.role ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`}</td></tr>`).join('') || none(3, 'Không tìm thấy tài khoản.')));
+  },
+  members() {
+    const q = $('mText').value.trim().toLowerCase(), k = $('mTier').value;
+    put('mTier', '<option value="">Tất cả</option>' + tiers.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')); $('mTier').value = tiers.some(x => x.code === k) ? k : '';
+    const list = members.filter(u => (!$('mTier').value || u.membershipTier === k) && (u.fullName + ' ' + u.email).toLowerCase().includes(q));
+    put('memberList', '<tr><th>Họ tên</th><th>Email</th><th>Ưu đãi</th><th>Hạng</th></tr>' + (list.map(u => `<tr><td>${esc(u.fullName)}</td><td>${esc(u.email)}</td><td>${perk(tiers.find(x => x.code === u.membershipTier))}</td><td><select class="tier" data-id="${u.id}" data-was="${esc(u.membershipTier)}" aria-label="Hạng của ${esc(u.email)}">${tiers.map(x => `<option value="${esc(x.code)}"${x.code === u.membershipTier ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></td></tr>`).join('') || none(4, staffErr ? esc(staffErr) : 'Không tìm thấy hội viên.')));
+  },
+  tiers() {
+    $('newTier').hidden = fixedLists;
+    put('tierList', '<tr><th>Hạng</th><th>Giảm giá</th><th>Phụ thu giờ cao điểm</th><th>Số hội viên</th><th></th></tr>' + tiers.map(x => `<tr class="num"><td>${esc(x.name)}</td><td>${x.discountPct}%</td><td>${x.noPeak ? 'Miễn' : '+20%'}</td><td>${x.members ?? ''}</td><td class="acts-cell">${x.locked ? '<span class="soft">Hạng mặc định</span>' : fixedLists ? '' : `<button class="btn small" data-act="edittier" data-code="${esc(x.code)}">Sửa</button><button class="btn small warn" data-act="deltier" data-code="${esc(x.code)}" data-name="${esc(x.name)}">Xóa</button>`}</td></tr>`).join(''));
+  },
+  roles() {
+    $('newRole').hidden = fixedLists;
+    put('roles', '<tr><th>Vai trò</th><th>Quyền thêm</th><th>Số tài khoản</th><th></th></tr>' + roles.map(x => {
+      const extra = x.permissions.filter(p => PERMS[p]);
+      return `<tr class="num"><td style="white-space:nowrap">${esc(x.name)}</td><td>${extra.length === Object.keys(PERMS).length ? 'Toàn bộ' : extra.map(p => PERMS[p]).join('<br>') || '<span class="soft">Không có</span>'}</td><td>${x.users ?? ''}</td><td class="acts-cell">${x.locked ? '<span class="soft">Vai trò gốc</span>' : x.code === me.role ? '<span class="soft">Vai trò của bạn</span>' : fixedLists ? '' : `<button class="btn small" data-act="editrole" data-code="${esc(x.code)}">Sửa</button><button class="btn small warn" data-act="delrole" data-code="${esc(x.code)}" data-name="${esc(x.name)}">Xóa</button>`}</td></tr>`;
+    }).join(''));
+  },
+};
+const perk = x => !x ? '' : [x.discountPct ? `Giảm ${x.discountPct}%` : '', x.noPeak ? 'miễn phụ thu cao điểm' : ''].filter(Boolean).join(', ') || '<span class="soft">Không có</span>';
+let serviceNow = null;
+function openService(x) {
+  const f = $('serviceForm').elements; serviceNow = x || null; $('serviceForm').reset(); $('serviceForm').querySelector('.msg').hidden = true;
+  $('serviceTitle').textContent = x ? 'Sửa dịch vụ' : 'Thêm dịch vụ';
+  $('serviceSpaces').innerHTML = allSpaces.map(s => `<label class="tick"><input type="checkbox" value="${s.id}" ${x && s.amenities.includes(x.code) ? 'checked' : ''}>${esc(s.code)}, ${esc(s.name)}</label>`).join('');
+  if (x) ['name', 'price', 'unit', 'status'].forEach(k => f[k].value = x[k]);
+  $('serviceDlg').showModal();
+}
+// Form hang va vai tro
+let tierNow = null, roleNow = null;
+function openTier(x) {
+  const f = $('tierForm').elements; tierNow = x || null; $('tierForm').reset(); $('tierForm').querySelector('.msg').hidden = true;
+  $('tierTitle').textContent = x ? 'Sửa hạng ' + x.name : 'Thêm hạng';
+  if (x) { f.name.value = x.name; f.discountPct.value = x.discountPct; f.noPeak.checked = x.noPeak; }
+  tryTier(); $('tierDlg').showModal();
+}
+function tryTier() {
+  const f = $('tierForm').elements, d = Math.min(90, Math.max(0, +f.discountPct.value || 0));
+  $('tierTry').textContent = `Ví dụ phòng 150.000đ/giờ, đặt 2 giờ: giờ thường ${vnd(300000 * (100 - d) / 100)}, giờ cao điểm ${vnd((f.noPeak.checked ? 300000 : 360000) * (100 - d) / 100)}.`;
+}
+$('tierForm').addEventListener('input', tryTier);
+function openRole(x) {
+  roleNow = x || null; $('roleForm').reset(); $('roleForm').querySelector('.msg').hidden = true;
+  $('roleTitle').textContent = x ? 'Sửa vai trò ' + x.name : 'Thêm vai trò';
+  $('rolePerms').innerHTML = PERM_GROUPS.map(([g, list]) => `<fieldset><legend>${g}</legend>${Object.entries(list).map(([k, v]) => `<label class="tick"><input type="checkbox" value="${k}" ${x && x.permissions.includes(k) ? 'checked' : ''} ${can(k) ? '' : 'disabled'}>${v}</label>`).join('')}</fieldset>`).join('');
+  if (x) $('roleForm').elements.name.value = x.name;
+  $('roleDlg').showModal();
+}
+function saveForm(form, dlg, send) {
+  $(form).onsubmit = async e => {
+    e.preventDefault(); const b = e.target.querySelector('.main'), m = e.target.querySelector('.msg'); b.disabled = true; m.hidden = true;
+    try { const x = await send(e.target.elements); $(dlg).close(); toast('Đã lưu ' + x.name); await staff(); }
+    catch (err) { m.textContent = err.message; m.hidden = false; }
+    b.disabled = false;
+  };
+}
+const upsert = (path, x, body) => x ? api('PUT', path + '/' + x.code, body) : api('POST', path, body);
+saveForm('serviceForm', 'serviceDlg', async f => { const x = await upsert('/services', serviceNow, { name: f.name.value, price: +f.price.value, unit: f.unit.value, status: f.status.value, spaceIds: [...document.querySelectorAll('#serviceSpaces input:checked')].map(i => i.value) }); loadRooms(); return x; });
+saveForm('tierForm', 'tierDlg', f => upsert('/users/tiers', tierNow, { name: f.name.value, discountPct: +f.discountPct.value, noPeak: f.noPeak.checked }));
+saveForm('roleForm', 'roleDlg', f => upsert('/users/roles', roleNow, { name: f.name.value, permissions: [...document.querySelectorAll('#rolePerms input:checked')].map(i => i.value) }));
+document.querySelectorAll('.page .field input, .page .field select').forEach(e => e.addEventListener('input', drawAdmin));
+$('branchForm').onsubmit = async e => {
+  e.preventDefault(); const f = e.target.elements, b = e.target.querySelector('.main'); b.disabled = true; $('branchMsg').hidden = true;
+  try {
+    const body = { name: f.name.value.trim(), city: f.city.value.trim(), address: f.address.value.trim(), openTime: '07:00', closeTime: '22:00' };
+    if (!body.name || !body.city) throw new Error('Nhập tên và thành phố.');
+    await api('POST', '/branches', body); $('branchDlg').close(); toast('Đã thêm ' + body.name); await staff();
+  } catch (err) { $('branchMsg').textContent = err.message; $('branchMsg').hidden = false; }
+  b.disabled = false;
+};
+new ResizeObserver(() => document.documentElement.style.setProperty('--top', document.querySelector('header').offsetHeight + 'px')).observe(document.querySelector('header'));
 
 (async function init() {
   const store = { get: () => { try { return localStorage.getItem('wsh.present'); } catch { } }, set: v => { try { localStorage.setItem('wsh.present', v); } catch { } } };
@@ -646,10 +1150,12 @@ async function staff() {
   demo = !!info; offset = info ? info.offset * 1000 : 0; $('busPart').hidden = !demo;
   let d = new Date(isoDay(now()) + 'T00:00Z').getTime() + 2 * DAY; while (new Date(d).getUTCDay() % 6 === 0) d += DAY;
   day = new Date(d).toISOString().slice(0, 10);
-  $('sDay').value = day;
+  $('sDay').value = day; $('cDay').value = isoDay(now());
+  $('oStatus').innerHTML = '<option value="">Tất cả</option>' + Object.entries(STATUS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  $('pStatus').innerHTML = '<option value="">Tất cả</option>' + Object.entries(PAY).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
   const opts = (a, b) => Array.from({ length: b - a }, (_, k) => `<option value="${a + k}">${label(a + k)}</option>`).join('');
   $('sFrom').innerHTML = opts(0, SLOTS); $('sTo').innerHTML = opts(1, SLOTS + 1); $('sFrom').value = 4; $('sTo').value = 8;
-  $('amenity').innerHTML += Object.entries(AMENITY).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+  $('spaceForm').elements.spaceType.innerHTML = Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
   drawDays(); $('filters').addEventListener('change', loadRooms);
   const s = saved.get(); if (s && s.accessToken) await enter(s); else logout();
   setInterval(() => { if (!document.hidden) refresh(); }, 1500);

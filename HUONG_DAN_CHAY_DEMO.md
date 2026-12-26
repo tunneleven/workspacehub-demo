@@ -1,7 +1,7 @@
 # WorkSpaceHub: hướng dẫn chạy demo
 
 Hệ thống đặt chỗ không gian làm việc theo hướng Microservice, môn Kiến trúc và thiết kế phần mềm (INT1427).
-GVHD: ThS. Lâm Duy Quý. Nhóm 3: Vũ Công Cảnh (K23DTCN330), Nguyễn Ngọc Tú (K23DTCN402), Lê Việt Hưng (K23DTCN502).
+GVHD: ThS. Lâm Duy Quý. Nhóm 14: Vũ Công Cảnh (K23DTCN330), Nguyễn Ngọc Tú (K23DTCN402), Lê Việt Hưng (K23DTCN502).
 
 Dự án có hai bản, dùng chung một bộ API và một giao diện:
 
@@ -58,6 +58,10 @@ Mật khẩu chung: `Demo@123`. Mỗi tab trình duyệt giữ một phiên đă
 | manager@wsh.vn | SPACE_MANAGER | |
 | admin@wsh.vn | ADMIN | |
 
+Trang *Quản trị* (tài khoản manager và admin) có menu bên trái: Tổng quan, Vận hành (Lịch phòng, Đơn đặt chỗ, Giao dịch), Cơ sở (Không gian, Dịch vụ, Chi nhánh); admin có thêm Hội viên (Danh sách, Hạng và ưu đãi) và Phân quyền (Tài khoản, Vai trò). Menu chỉ hiện mục mà vai trò có quyền. Khi chưa có đơn, bấm *Nạp đơn mẫu* ở Tổng quan để có 26 đơn mẫu (mã `MAU-xx`). *Làm mới dữ liệu* xóa các đơn này.
+
+Ở trang *Dịch vụ*, giá 0đ là tiện ích có sẵn của phòng, có giá thì khách chọn thêm khi đặt chỗ (tính theo đơn hoặc theo giờ). Hạng thành viên và mã khuyến mãi chỉ giảm tiền phòng.
+
 ## 4. Kịch bản demo 5 bước (bản Python)
 
 Trước khi demo, tích **Chế độ trình bày** ở cuối trang. Khi tắt, giao diện chỉ còn phần dành cho khách; khi bật mới có trang *Hệ thống*, thanh tua giờ, tên Strategy và diễn biến Saga của từng đơn.
@@ -73,7 +77,7 @@ Trước khi demo, tích **Chế độ trình bày** ở cuối trang. Khi tắt
 ## 5. Kiểm thử
 
 ```bash
-python3 demo-server/test_demo.py                       # 18 test đầu cuối, gồm TC-01 đến TC-06
+python3 demo-server/test_demo.py                       # 23 test đầu cuối, gồm TC-01 đến TC-06
 k6 run k6-concurrency-test.js                          # 50 người dùng đồng thời, cần cài k6
 cd spring-boot-microservices && mvn verify             # JUnit 5, Mockito, Testcontainers (cần JDK 17+, Maven, Docker)
 ```
@@ -91,6 +95,7 @@ Postman: import `WorkSpaceHub_Postman.json`, chạy *Đăng nhập* trước.
 | Factory Method | `payment-service/payment/gateway/` | `payment_service.py` |
 | Builder | `space-service/space/search/SpaceSearchCriteria.java` | `space_service.py` |
 | Observer | `notification-service/notification/NotificationService.java` | `notification_service.py` |
+| Phân quyền theo vai trò (RBAC) | `@PreAuthorize` ở các Controller | Vai trò và quyền lưu trong `user_db`, sửa ở trang *Vai trò*; mỗi API khai báo quyền cần có |
 | API Gateway, JWT, rate limit | `api-gateway/` | `server.py` |
 | Chống trùng lớp 1: Redis Lock | `booking-service/booking/service/SlotLock.java` | `booking_service.py`, hàm `create` |
 | Chống trùng lớp 2: ràng buộc CSDL | `database/schema.sql`, `no_double_booking` | trigger `no_double_booking` |

@@ -180,7 +180,8 @@ def reset(req):
             q["ready"].clear()
             q["unacked"].clear()
     with store_lock:
-        store.clear()
+        for key in [k for k in store if not k.startswith("authz:")]:  # giu vai tro vua doi
+            del store[key]
     return {"ok": True}
 
 

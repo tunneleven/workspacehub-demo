@@ -5,15 +5,16 @@ Chong dat trung 3 lop:
   2. Rang buoc o CSDL: trigger chan khoang thoi gian giao nhau (Postgres: EXCLUDE USING gist)
   3. Optimistic lock bang cot version
 """
+import json
 import secrets
 import sqlite3
 import uuid
 from datetime import timedelta
 
-from common import (ANY, MESSAGING_SCHEMA, STAFF, VN_TZ, ApiError, App, CircuitBreaker, Database,
+from common import (MESSAGING_SCHEMA, VN_TZ, ApiError, App, CircuitBreaker, Database,
                     call_service, every, infra, iso, now, outbox_add, parse_time, port_from_argv,
                     start_consumer, start_outbox_relay, with_retry)
-from booking_domain import quote, state_of
+from booking_domain import price_services, quote, state_of
 
 app = App("booking-service")
 HOLD = timedelta(minutes=10)
@@ -31,7 +32,7 @@ CREATE TABLE IF NOT EXISTS bookings(
   start_time TEXT NOT NULL, end_time TEXT NOT NULL, total_amount INTEGER NOT NULL, status TEXT NOT NULL,
   qr_token TEXT, pricing_strategy TEXT, payment_provider TEXT, refund_pct INTEGER DEFAULT 0,
   refund_amount INTEGER DEFAULT 0, cancel_reason TEXT, version INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL, CHECK(end_time > start_time));
+  created_at TEXT NOT NULL, services TEXT NOT NULL DEFAULT '[]', CHECK(end_time > start_time));
 CREATE INDEX IF NOT EXISTS idx_booking_slot ON bookings(space_id, start_time, end_time);
 CREATE TRIGGER IF NOT EXISTS no_double_booking BEFORE INSERT ON bookings
 WHEN EXISTS (%s) BEGIN SELECT RAISE(ABORT, 'no_double_booking'); END;
@@ -71,7 +72,7 @@ def view(b):
             "status": b["status"], "qrToken": b["qr_token"], "pricingStrategy": b["pricing_strategy"],
             "paymentProvider": b["payment_provider"], "refundPct": b["refund_pct"],
             "refundAmount": b["refund_amount"], "cancelReason": b["cancel_reason"], "version": b["version"],
-            "createdAt": b["created_at"], "paymentUrl": "/api/v1/payments/checkout/" + b["id"]}
+            "createdAt": b["created_at"], "services": json.loads(b["services"]), "paymentUrl": "/api/v1/payments/checkout/" + b["id"]}
 
 
 def load(con, booking_id):
@@ -108,7 +109,7 @@ def emit_cancelled(con, b, refund_amount=None):
 
 
 def check_owner(req, b):
-    if b["user_id"] != req.user["sub"] and not req.has_role(*STAFF):
+    if b["user_id"] != req.user["sub"] and not req.can("booking:all"):
         raise ApiError(403, "Đơn này không thuộc về bạn.")
 
 
@@ -130,6 +131,10 @@ def read_slot(space_id, start_text, end_text):
     return space, start, end
 
 
+def hours(start, end):
+    return (end - start).total_seconds() / 3600
+
+
 def slot_keys(space_id, start, end):
     keys = []
     while start < end:
@@ -140,21 +145,26 @@ def slot_keys(space_id, start, end):
 
 
 # ============================================================================== API
-@app.route("GET", "/api/v1/bookings/quote", ANY)
+@app.route("GET", "/api/v1/bookings/quote", "booking:own")
 def get_quote(req):
     q = req.query
     space, start, end = read_slot(q.get("spaceId", ""), q.get("startTime"), q.get("endTime"))
-    return quote(space["hourlyRate"], start, end, req.user["tier"], q.get("promoCode"))
+    services = price_services(space, [c for c in q.get("services", "").split(",") if c], hours(start, end))
+    return quote(space["hourlyRate"], start, end, req.user["membership"], q.get("promoCode"), services)
 
 
-@app.route("POST", "/api/v1/bookings", ANY)
+@app.route("POST", "/api/v1/bookings", "booking:own")
 def create(req):
     space_id, start_text, end_text = req.need("spaceId", "startTime", "endTime")
     provider = str(req.body.get("paymentProvider", "VNPAY")).upper()
     if provider not in PROVIDERS:
         raise ApiError(400, "Chưa hỗ trợ cổng thanh toán: " + provider)
     space, start, end = read_slot(space_id, start_text, end_text)
-    price = quote(space["hourlyRate"], start, end, req.user["tier"], req.body.get("promoCode"))
+    codes = req.body.get("services") or []
+    if not isinstance(codes, list):
+        raise ApiError(400, "services phải là danh sách mã dịch vụ.")
+    services = price_services(space, [str(c) for c in codes], hours(start, end))
+    price = quote(space["hourlyRate"], start, end, req.user["membership"], req.body.get("promoCode"), services)
 
     keys, token = slot_keys(space["id"], start, end), secrets.token_hex(8)
     try:
@@ -169,7 +179,8 @@ def create(req):
              "user_id": req.user["sub"], "space_id": space["id"], "start_time": iso(start), "end_time": iso(end),
              "total_amount": price["totalAmount"], "status": "PENDING_HOLD", "qr_token": None,
              "pricing_strategy": price["strategy"], "payment_provider": provider, "refund_pct": 0,
-             "refund_amount": 0, "cancel_reason": None, "version": 0, "created_at": iso(now())}
+             "refund_amount": 0, "cancel_reason": None, "version": 0, "created_at": iso(now()),
+             "services": json.dumps(services, ensure_ascii=False)}
         with db.tx() as con:
             con.execute("INSERT INTO bookings(%s) VALUES(%s)" % (",".join(b), ",".join("?" * len(b))),
                         tuple(b.values()))
@@ -187,16 +198,16 @@ def create(req):
                 pass  # khoa tu het han sau 10 giay
 
 
-@app.route("GET", "/api/v1/bookings", ANY)
+@app.route("GET", "/api/v1/bookings", "booking:own")
 def list_bookings(req):
-    if req.has_role(*STAFF):
+    if req.can("booking:all"):
         rows = db.query("SELECT * FROM bookings ORDER BY rowid DESC LIMIT 200")
     else:
         rows = db.query("SELECT * FROM bookings WHERE user_id=? ORDER BY rowid DESC LIMIT 200", (req.user["sub"],))
     return [view(b) for b in rows]
 
 
-@app.route("GET", "/api/v1/bookings/{id}", ANY)
+@app.route("GET", "/api/v1/bookings/{id}", "booking:own")
 def get_booking(req, booking_id):
     with db.tx() as con:
         b = load(con, booking_id)
@@ -204,7 +215,7 @@ def get_booking(req, booking_id):
     return view(b)
 
 
-@app.route("POST", "/api/v1/bookings/{id}/checkin", ANY)
+@app.route("POST", "/api/v1/bookings/{id}/checkin", "booking:own")
 def check_in(req, booking_id):
     with db.tx() as con:
         b = load(con, booking_id)
@@ -214,7 +225,7 @@ def check_in(req, booking_id):
     return view(b)
 
 
-@app.route("POST", "/api/v1/bookings/{id}/cancel", ANY)
+@app.route("POST", "/api/v1/bookings/{id}/cancel", "booking:own")
 def cancel(req, booking_id):
     with db.tx() as con:
         b = load(con, booking_id)
@@ -233,7 +244,7 @@ def busy(req):
     return [r["space_id"] for r in rows]
 
 
-@app.route("GET", "/api/v1/reports/occupancy", STAFF)
+@app.route("GET", "/api/v1/reports/occupancy", "report:view")
 def occupancy(req):
     """FR-14: ty le lap day va doanh thu theo chi nhanh, loai phong (15 gio mo cua/ngay)."""
     start = parse_time(req.query["from"], "from") if req.query.get("from") else now()
@@ -261,6 +272,66 @@ def occupancy(req):
     return [{"branchName": k[0], "spaceType": k[1], "bookings": g["n"], "bookedHours": g["hours"],
              "occupancyRate": round(100 * g["hours"] / (g["spaces"] * capacity_hours), 2), "revenue": g["revenue"]}
             for k, g in sorted(groups.items())]
+
+
+# (ngay so voi hom nay, ma phong, gio bat dau, gio ket thuc, khach thu may, cong, ket qua)
+SAMPLES = [
+    (-7, "SP-A1", 9, 11, 0, "VNPAY", "OK"), (-7, "SP-HP1", 14, 16, 1, "MOMO", "OK"),
+    (-6, "SP-A3", 10, 12, 2, "VNPAY", "OK"), (-6, "SP-HCM1", 8, 12, 3, "STRIPE", "OK"),
+    (-5, "SP-A1", 14, 17, 1, "MOMO", "OK"), (-5, "SP-A2", 8, 12, 0, "VNPAY", "NO_SHOW"),
+    (-4, "SP-HP1", 9, 11, 3, "VNPAY", "OK"), (-4, "SP-A3", 15, 17, 2, "STRIPE", "FAILED"),
+    (-3, "SP-A1", 9, 12, 2, "VNPAY", "OK"), (-3, "SP-HCM1", 13, 18, 0, "STRIPE", "OK"),
+    (-2, "SP-A2", 9, 17, 1, "MOMO", "OK"), (-2, "SP-A3", 9, 11, 3, "VNPAY", "REFUNDED"),
+    (-1, "SP-A1", 10, 12, 0, "VNPAY", "OK"), (-1, "SP-HP1", 14, 17, 2, "MOMO", "OK"),
+    (0, "SP-A3", 9, 11, 1, "VNPAY", "OK"), (0, "SP-HP1", 13, 16, 3, "MOMO", "OK"),
+    (0, "SP-HCM1", 15, 19, 0, "STRIPE", "OK"), (0, "SP-A2", 18, 21, 2, "VNPAY", "OK"),
+    (1, "SP-HP1", 9, 11, 0, "VNPAY", "OK"), (1, "SP-HCM1", 8, 12, 2, "STRIPE", "OK"),
+    (2, "SP-A3", 14, 16, 1, "MOMO", "OK"), (2, "SP-HCM1", 9, 11, 3, "VNPAY", "REFUNDED"),
+    (3, "SP-A2", 9, 17, 3, "VNPAY", "OK"), (4, "SP-HP1", 14, 17, 1, "MOMO", "OK"),
+    (5, "SP-A3", 9, 12, 2, "STRIPE", "OK"), (6, "SP-HCM1", 13, 17, 0, "VNPAY", "OK"),
+]
+
+
+@app.route("POST", "/internal/sample")
+def add_samples(req):
+    """Don mau de xem trang Quan tri, ma MAU-xx. Khong phat su kien; goi lai khong tao trung."""
+    _, spaces = call_service("space-service", "GET", "/api/v1/spaces")
+    spaces = {s["code"]: s for s in spaces}
+    t, added = now(), []
+    today = t.astimezone(VN_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+    with db.tx() as con:
+        for n, (day, code, h1, h2, who, provider, result) in enumerate(SAMPLES, 1):
+            space = spaces.get(code)
+            if not space:
+                continue
+            start, end = today + timedelta(days=day, hours=h1), today + timedelta(days=day, hours=h2)
+            created = min(start - timedelta(days=1), t - timedelta(hours=5 * (len(SAMPLES) - n) + 1))
+            price = quote(space["hourlyRate"], start, end)
+            total, refund = price["totalAmount"], 0
+            status = "COMPLETED" if end <= t else "CHECKED_IN" if start <= t else "CONFIRMED"
+            reason = None
+            if result == "NO_SHOW":
+                status, reason = "EXPIRED", "No-show quá 15 phút"
+            elif result == "FAILED":
+                status, reason = "CANCELLED", "Thanh toán thất bại (Saga bù trừ)"
+            elif result == "REFUNDED":
+                status, reason, refund = "REFUNDED", "Khách hàng hủy đơn", total
+            b = {"id": str(uuid.uuid5(uuid.NAMESPACE_URL, "wsh-sample-%d" % n)), "booking_code": "MAU-%02d" % n,
+                 "user_id": req.body["userIds"][who], "space_id": space["id"], "start_time": iso(start),
+                 "end_time": iso(end), "total_amount": total, "status": status,
+                 "qr_token": None if result == "FAILED" else secrets.token_urlsafe(24),
+                 "pricing_strategy": price["strategy"], "payment_provider": provider,
+                 "refund_pct": 100 if refund else 0, "refund_amount": refund, "cancel_reason": reason,
+                 "version": 0, "created_at": iso(created), "services": "[]"}
+            try:
+                con.execute("INSERT INTO bookings(%s) VALUES(%s)" % (",".join(b), ",".join("?" * len(b))),
+                            tuple(b.values()))
+            except sqlite3.IntegrityError:
+                continue  # da co don mau nay, hoac khung gio da co khach that
+            added.append({"bookingId": b["id"], "userId": b["user_id"], "provider": provider, "amount": total,
+                          "refundAmount": refund, "paidAt": iso(created + timedelta(minutes=3)),
+                          "status": {"FAILED": "FAILED", "REFUNDED": "REFUNDED"}.get(result, "SUCCEEDED")})
+    return added
 
 
 @app.route("POST", "/internal/reset")

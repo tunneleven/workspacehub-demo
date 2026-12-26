@@ -7,7 +7,7 @@ import json
 import uuid
 from datetime import timedelta
 
-from common import (ANY, MESSAGING_SCHEMA, STAFF, App, Database, every, iso, now, parse_time,
+from common import (MESSAGING_SCHEMA, App, Database, every, iso, now, parse_time,
                     port_from_argv, start_consumer)
 
 app = App("notification-service")
@@ -53,9 +53,9 @@ def send_reminders():
                        "Nhắc lịch: đơn %s sắp bắt đầu trong 30 phút." % r["booking_code"])
 
 
-@app.route("GET", "/api/v1/notifications", ANY)
+@app.route("GET", "/api/v1/notifications", "notification:own")
 def list_notifications(req):
-    if req.has_role(*STAFF):
+    if req.can("notification:all"):
         rows = db.query("SELECT doc FROM notification_logs ORDER BY seq DESC LIMIT 50")
     else:
         rows = db.query("SELECT doc FROM notification_logs WHERE user_id=? ORDER BY seq DESC LIMIT 50",
