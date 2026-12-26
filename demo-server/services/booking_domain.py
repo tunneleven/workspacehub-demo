@@ -147,6 +147,10 @@ class BookingState:
     def cancel(self, booking, reason, now):
         self._deny("hủy")
 
+    def cancel_by_host(self, booking, reason):
+        """Ben cho thue huy (phong bao tri): khong phu thuoc thoi diem, da tra tien thi hoan 100%."""
+        self._deny("hủy")
+
     def expire(self, booking, reason):
         self._deny("cho hết hạn")
 
@@ -170,6 +174,9 @@ class PendingHoldState(BookingState):
     def cancel(self, b, reason, now):
         b["status"], b["cancel_reason"] = "CANCELLED", reason
 
+    def cancel_by_host(self, b, reason):
+        b["status"], b["cancel_reason"] = "CANCELLED", reason
+
     def expire(self, b, reason):
         b["status"], b["cancel_reason"] = "EXPIRED", reason
 
@@ -191,6 +198,10 @@ class ConfirmedState(BookingState):
         b["status"], b["cancel_reason"] = "CANCELLED", reason
         b["refund_pct"] = refund_percent(b["start"] - now)
         b["refund_amount"] = round(b["total_amount"] * b["refund_pct"] / 100)
+
+    def cancel_by_host(self, b, reason):
+        b["status"], b["cancel_reason"] = "CANCELLED", reason
+        b["refund_pct"], b["refund_amount"] = 100, b["total_amount"]
 
     def expire(self, b, reason):  # BR-05 no-show
         b["status"], b["cancel_reason"] = "EXPIRED", reason

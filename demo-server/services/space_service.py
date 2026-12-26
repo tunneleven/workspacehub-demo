@@ -2,15 +2,20 @@
 
 BUILDER PATTERN: SpaceSearchCriteria.Builder
 """
-import sqlite3
 import secrets
+import sqlite3
 import uuid
+from datetime import timedelta
 
-from common import (ApiError, App, CircuitBreaker, Database, call_service, infra, iso,
-                    parse_time, port_from_argv, with_retry)
+from common import (MESSAGING_SCHEMA, ApiError, App, CircuitBreaker, Database, call_service, infra, iso, now,
+                    outbox_add, parse_time, port_from_argv, start_outbox_relay, with_retry)
 
 app = App("space-service")
-db = Database("space_db", """
+db = Database("space_db", MESSAGING_SCHEMA + """
+CREATE TABLE IF NOT EXISTS maintenances(
+  id TEXT PRIMARY KEY, space_id TEXT NOT NULL REFERENCES spaces(id), start_time TEXT NOT NULL,
+  end_time TEXT NOT NULL, reason TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'OPEN',
+  created_by TEXT NOT NULL, created_at TEXT NOT NULL, closed_by TEXT, closed_at TEXT);
 CREATE TABLE IF NOT EXISTS branches(
   id TEXT PRIMARY KEY, name TEXT NOT NULL, address TEXT, city TEXT NOT NULL,
   open_time TEXT DEFAULT '07:00', close_time TEXT DEFAULT '22:00', status TEXT DEFAULT 'ACTIVE');
@@ -33,7 +38,7 @@ SERVICES = [("Projector", "Máy chiếu", 0, "BOOKING"), ("Whiteboard", "Bảng 
             ("Monitor27", "Màn hình 27 inch", 0, "BOOKING"), ("CoffeeBar", "Quầy cà phê", 0, "BOOKING"),
             ("Tea", "Trà và bánh", 80000, "BOOKING"), ("Printing", "In tài liệu, 50 trang", 40000, "BOOKING"),
             ("Technician", "Kỹ thuật viên hỗ trợ", 100000, "HOUR")]
-STATUSES = ("ACTIVE", "MAINTENANCE", "INACTIVE")
+STATUSES = ("ACTIVE", "INACTIVE")  # bao tri la phieu co thoi gian, khong phai trang thai cua phong
 CACHE_KEY = "cache:spaces:all"
 booking_breaker = CircuitBreaker()
 
@@ -159,9 +164,11 @@ def all_spaces():
         return load_spaces()
 
 
-def evict():
+def evict(sid=None):
     try:
         infra("POST", "/redis/del", {"key": CACHE_KEY})
+        if sid:  # ban du phong ma Booking Service dung khi service nay dung
+            infra("POST", "/redis/del", {"key": "cache:space:" + sid})
     except OSError:
         pass
 
@@ -186,6 +193,7 @@ def branches(req):
 
 @app.route("POST", "/api/v1/branches", "branch:manage")
 def create_branch(req):
+    req.must_be_global("Danh sách chi nhánh")
     name, city = req.need("name", "city")
     bid = str(uuid.uuid4())
     with db.tx() as con:
@@ -242,6 +250,12 @@ def save_space(req, sid, old):
         raise ApiError(400, "Thiếu hoặc sai branchId, code, name, spaceType, capacity, hourlyRate.")
     if b["spaceType"] not in TYPES or b["status"] not in STATUSES or capacity < 1 or rate <= 0:
         raise ApiError(400, "Loại, trạng thái, sức chứa hoặc đơn giá không hợp lệ.")
+    if old:
+        req.must_scope(old["branchId"])
+    req.must_scope(b["branchId"])
+    # don da dat ghi chi nhanh luc dat, nen phong con don thi chua chuyen chi nhanh
+    if old and (b["branchId"] != old["branchId"] or old["status"] == "ACTIVE" and b["status"] == "INACTIVE"):
+        must_be_free(sid)
     with db.tx() as con:
         if not con.execute("SELECT 1 FROM branches WHERE id=?", (b["branchId"],)).fetchone():
             raise ApiError(400, "Chi nhánh không tồn tại.")
@@ -258,7 +272,7 @@ def save_space(req, sid, old):
             con.execute("INSERT INTO spaces VALUES(?,?,?,?,?,?,?,?)", (sid,) + values)
         for a in set(b["amenities"]):
             con.execute("INSERT INTO space_amenities VALUES(?,?)", (sid, str(a)))
-    evict()
+    evict(sid)
     return next(s for s in load_spaces() if s["id"] == sid)
 
 
@@ -278,11 +292,121 @@ def update_space(req, sid):
 @app.route("DELETE", "/api/v1/spaces/{id}", "space:manage")
 def deactivate(req, sid):
     """Ngung hoat dong (soft delete) de giu lich su dat cho."""
+    req.must_scope(branch_of(sid))
+    must_be_free(sid)
     with db.tx() as con:
         if not con.execute("UPDATE spaces SET status='INACTIVE' WHERE id=?", (sid,)).rowcount:
             raise ApiError(404, "Không tìm thấy không gian.")
-    evict()
+    evict(sid)
     return {"id": sid, "status": "INACTIVE"}
+
+
+def branch_of(sid):
+    rows = db.query("SELECT branch_id FROM spaces WHERE id=?", (str(sid),))
+    if not rows:
+        raise ApiError(404, "Không tìm thấy không gian.")
+    return rows[0]["branch_id"]
+
+
+def open_bookings(sid, start, end):
+    _, rows = call_service("booking-service", "GET", "/internal/bookings/open?spaceId=%s&startTime=%s&endTime=%s" % (
+        sid, iso(start), iso(end)))
+    return rows
+
+
+def must_be_free(sid):
+    try:
+        n = len(open_bookings(sid, now(), now() + timedelta(days=3650)))
+    except OSError:
+        raise ApiError(503, "Chưa kiểm tra được đơn của phòng vì Booking Service không phản hồi.")
+    if n:
+        raise ApiError(409, "Phòng còn %d đơn chưa hoàn tất. Lập phiếu bảo trì hoặc hủy các đơn đó trước." % n)
+
+
+# ================================================================== Bao tri
+def view_maintenance(m):
+    t = iso(now())
+    phase = "CANCELLED" if m["status"] == "CANCELLED" else "SCHEDULED" if m["start_time"] > t else \
+        "ACTIVE" if m["end_time"] > t else "DONE"
+    return {"id": m["id"], "spaceId": m["space_id"], "startTime": m["start_time"], "endTime": m["end_time"],
+            "reason": m["reason"], "status": phase, "createdBy": m["created_by"], "createdAt": m["created_at"],
+            "closedBy": m["closed_by"], "closedAt": m["closed_at"]}
+
+
+def emit_maintenance(con, event_type, m):
+    code = con.execute("SELECT code FROM spaces WHERE id=?", (m["space_id"],)).fetchone()["code"]
+    outbox_add(con, event_type, m["id"], {
+        "maintenanceId": m["id"], "spaceId": m["space_id"], "spaceCode": code, "startTime": m["start_time"],
+        "endTime": m["end_time"], "reason": m["reason"]})
+
+
+@app.route("GET", "/api/v1/maintenances", "space:manage|booking:all")
+def list_maintenances(req):
+    where, args = req.scope_sql()
+    return [view_maintenance(m) for m in db.query(
+        "SELECT m.* FROM maintenances m JOIN spaces s ON s.id=m.space_id WHERE %s "
+        "ORDER BY m.start_time DESC LIMIT 200" % where, args)]
+
+
+@app.route("POST", "/api/v1/maintenances", "space:manage")
+def create_maintenance(req):
+    """Buoc dau cua Saga bao tri: ghi phieu va su kien trong cung transaction, Booking Service lo phan con lai."""
+    sid, start_text, end_text, reason = req.need("spaceId", "startTime", "endTime", "reason")
+    start, end, reason = parse_time(start_text, "startTime"), parse_time(end_text, "endTime"), str(reason).strip()
+    if any(t.minute % 30 or t.second or t.microsecond for t in (start, end)):
+        raise ApiError(400, "Thời gian phải theo bội số 30 phút.")
+    if end <= start or end - start > timedelta(days=90):
+        raise ApiError(400, "Giờ kết thúc phải sau giờ bắt đầu và không quá 90 ngày.")
+    if start <= now() - timedelta(minutes=30):
+        raise ApiError(400, "Giờ bắt đầu đã qua.")
+    if not 1 <= len(reason) <= 200:
+        raise ApiError(400, "Lý do cần từ 1 đến 200 ký tự.")
+    req.must_scope(branch_of(sid))
+    try:
+        using = [b for b in open_bookings(sid, start, end) if b["status"] == "CHECKED_IN"]
+    except OSError:
+        using = []  # Booking dung: phieu van duoc ghi, su kien nam trong hang doi va xu ly sau
+    if using:
+        raise ApiError(409, "Phòng đang có khách sử dụng. Chọn giờ bắt đầu sau khi khách trả phòng.")
+    m = {"id": str(uuid.uuid4()), "space_id": sid, "start_time": iso(start), "end_time": iso(end), "reason": reason,
+         "status": "OPEN", "created_by": req.user["email"], "created_at": iso(now()), "closed_by": None, "closed_at": None}
+    with db.tx() as con:
+        if con.execute("SELECT 1 FROM maintenances WHERE space_id=? AND status='OPEN' AND start_time<? AND end_time>?",
+                       (sid, m["end_time"], m["start_time"])).fetchone():
+            raise ApiError(409, "Phòng đã có phiếu bảo trì trong khoảng thời gian này.")
+        con.execute("INSERT INTO maintenances(%s) VALUES(%s)" % (",".join(m), ",".join("?" * len(m))), tuple(m.values()))
+        emit_maintenance(con, "maintenance.scheduled", m)
+    return 201, view_maintenance(m)
+
+
+@app.route("POST", "/api/v1/maintenances/{id}/close", "space:manage")
+def close_maintenance(req, mid):
+    """Chua bat dau thi huy phieu, dang bao tri thi ket thuc som. Phong nhan don lai ngay."""
+    with db.tx() as con:
+        row = con.execute("SELECT * FROM maintenances WHERE id=?", (mid,)).fetchone()
+        if not row:
+            raise ApiError(404, "Không tìm thấy phiếu bảo trì.")
+        req.must_scope(branch_of(row["space_id"]))
+        m, t = dict(row), iso(now())
+        if m["status"] == "CANCELLED" or m["end_time"] <= t:
+            raise ApiError(400, "Phiếu này đã đóng.")
+        if m["start_time"] > t:
+            m["status"] = "CANCELLED"
+        else:
+            m["end_time"] = t
+        m["closed_by"], m["closed_at"] = req.user["email"], t
+        con.execute("UPDATE maintenances SET status=?, end_time=?, closed_by=?, closed_at=? WHERE id=?",
+                    (m["status"], m["end_time"], m["closed_by"], t, mid))
+        emit_maintenance(con, "maintenance.closed", m)
+    return view_maintenance(m)
+
+
+@app.route("POST", "/internal/reset")
+def reset(req):
+    with db.tx() as con:
+        for table in ("maintenances", "outbox_events"):
+            con.execute("DELETE FROM " + table)
+    return {"ok": True}
 
 
 
@@ -296,6 +420,7 @@ def list_services(req):
 
 
 def save_service(req, old):
+    req.must_be_global("Danh mục dịch vụ")
     b = dict(old or {"status": "ACTIVE", "unit": "BOOKING"}, **req.body)
     name, price, spaces = str(b.get("name") or "").strip(), b.get("price"), req.body.get("spaceIds")
     if not 1 <= len(name) <= 60:
@@ -345,6 +470,7 @@ def update_service(req, code):
 @app.route("DELETE", "/api/v1/services/{code}", "space:manage")
 def delete_service(req, code):
     """Don da dat giu ban chup ten va gia dich vu nen khong bi anh huong."""
+    req.must_be_global("Danh mục dịch vụ")
     find_service(code)
     with db.tx() as con:
         con.execute("DELETE FROM space_amenities WHERE amenity_name=?", (code,))
@@ -355,4 +481,5 @@ def delete_service(req, code):
 
 if __name__ == "__main__":
     seed()
+    start_outbox_relay(db, "space-service")
     app.serve(port_from_argv(2))

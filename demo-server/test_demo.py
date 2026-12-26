@@ -34,6 +34,8 @@ def slot(h1, h2, day=None):
     day = day or weekday()
     return {"startTime": (day + timedelta(hours=h1)).isoformat(), "endTime": (day + timedelta(hours=h2)).isoformat()}
 
+HN, HCM = ("10000000-0000-0000-0000-00000000000%d" % n for n in (1, 3))
+
 
 class DemoTest(unittest.TestCase):
     @classmethod
@@ -51,7 +53,7 @@ class DemoTest(unittest.TestCase):
             cls.proc.terminate()  # setUpClass loi thi tearDownClass khong chay
             raise RuntimeError("Server không khởi động được")
         cls.tokens = {}
-        for name in ("member", "gold", "manager", "admin"):
+        for name in ("member", "gold", "manager", "manager.hcm", "admin"):
             _, r = call(PORT, "POST", "/api/v1/auth/login", {"email": name + "@wsh.vn", "password": "Demo@123"})
             cls.tokens[name] = r["accessToken"]
 
@@ -209,7 +211,7 @@ class DemoTest(unittest.TestCase):
         _, r = call(PORT, "POST", "/api/v1/auth/register", {"email": email, "password": "secret1", "fullName": "S"})
         uid, old = r["user"]["id"], {"Authorization": "Bearer " + r["accessToken"]}
         self.assertEqual(403, call(PORT, "GET", "/api/v1/reports/occupancy", None, old)[0])
-        change = {"role": "SPACE_MANAGER"}
+        change = {"role": "SPACE_MANAGER", "branchIds": [HN]}
         self.assertEqual(403, self.api("PATCH", "/api/v1/users/" + uid, change, "manager")[0])
         self.assertEqual(200, self.api("PATCH", "/api/v1/users/" + uid, change, "admin")[0])
         self.assertEqual(200, call(PORT, "GET", "/api/v1/reports/occupancy", None, old)[0])  # JWT cu, quyen moi
@@ -232,14 +234,64 @@ class DemoTest(unittest.TestCase):
         _, r = call(PORT, "POST", "/api/v1/auth/register", {"email": email, "password": "secret1", "fullName": "U"})
         return r["user"]["id"], {"Authorization": "Bearer " + r["accessToken"]}
 
+    def test_maintenance_saga(self):
+        paid = self.confirmed()  # 09:00-11:00
+        _, hold = self.book("gold", times=slot(13, 14))
+        _, other = self.book("gold", times=slot(18, 19))
+        path, t = "/api/v1/maintenances", slot(10, 15)
+        body = dict(t, spaceId=A1, reason="Sửa điều hòa")
+        self.assertEqual(403, self.api("POST", path, body, "member")[0])
+        self.assertEqual(409, self.api("PUT", "/api/v1/spaces/" + A1, {"status": "INACTIVE"}, "manager")[0])
+        _, hit = self.api("GET", "/api/v1/bookings/impact?" + urlencode(dict(t, spaceId=A1)), who="manager")
+        self.assertEqual({paid["id"], hold["id"]}, {b["id"] for b in hit})
+        status, m = self.api("POST", path, body, "manager")
+        self.assertEqual((201, "SCHEDULED"), (status, m["status"]))
+        self.assertEqual(409, self.api("POST", path, body, "manager")[0])
+        get = lambda b: self.api("GET", "/api/v1/bookings/" + b["id"], who="admin")[1]
+        self.until(lambda: get(paid)["status"] == "REFUNDED" and get(hold)["status"] == "CANCELLED",
+                   "Đơn bị ảnh hưởng chưa được hủy và hoàn tiền")
+        b = get(paid)
+        self.assertEqual((100, paid["totalAmount"], m["id"]), (b["refundPct"], b["refundAmount"], b["maintenanceId"]))
+        self.assertEqual("PENDING_HOLD", get(other)["status"])
+        self.until(lambda: any("Sửa điều hòa" in n["message"] for n in
+                               self.api("GET", "/api/v1/notifications", who="member")[1]), "Khách chưa được báo")
+        status, r = self.book(times=slot(11, 12))
+        self.assertEqual((409, "MAINTENANCE"), (status, r["blockedBy"]))
+        free = lambda: A1 in {s["id"] for s in self.api("GET", "/api/v1/spaces/available?" + urlencode(slot(11, 12)))[1]}
+        self.assertFalse(free())
+        self.assertEqual("CANCELLED", self.api("POST", path + "/%s/close" % m["id"], {}, "manager")[1]["status"])
+        self.until(free, "Phòng chưa mở lại")
+        self.assertEqual(201, self.book(times=slot(11, 12))[0])
+
+    def test_maintenance_while_in_use_and_booking_down(self):
+        b = self.confirmed(space=A2)
+        start = datetime.fromisoformat(b["startTime"].replace("Z", "+00:00"))
+        self.api("POST", "/api/v1/demo/clock", {"at": start.isoformat()})
+        self.assertEqual(200, self.api("POST", "/api/v1/bookings/%s/checkin" % b["id"], {"qrToken": b["qrToken"]}, "member")[0])
+        body = dict(slot(9, 12, start.astimezone(VN).replace(hour=0)), spaceId=A2, reason="Thay bàn")
+        self.assertEqual(409, self.api("POST", "/api/v1/maintenances", body, "manager")[0])
+        self.api("POST", "/api/v1/demo/reset")
+        _, hold = self.book(space=A2)
+        self.api("POST", "/api/v1/demo/services/booking-service/stop")
+        try:
+            self.assertEqual(201, self.api("POST", "/api/v1/maintenances", dict(slot(9, 11), spaceId=A2, reason="Thay bàn"), "manager")[0])
+        finally:
+            self.api("POST", "/api/v1/demo/services/booking-service/start")
+
+        def done():
+            status, r = self.api("GET", "/api/v1/bookings/" + hold["id"], who="member")
+            return status == 200 and r["status"] == "CANCELLED"
+        self.until(done, "Booking khởi động lại mà không xử lý bù phiếu bảo trì", 25)
+
     def test_space_services(self):
         path, t = "/api/v1/services", slot(9, 11)
         body = {"name": "Dịch vụ %d" % time.time_ns(), "price": 50000, "unit": "HOUR", "spaceIds": [A1]}
         self.assertEqual(403, self.api("POST", path, body, "member")[0])
-        self.assertEqual(400, self.api("POST", path, dict(body, price=-1), "manager")[0])
-        status, s = self.api("POST", path, body, "manager")
+        self.assertEqual(403, self.api("POST", path, body, "manager")[0])  # danh muc dung chung moi chi nhanh
+        self.assertEqual(400, self.api("POST", path, dict(body, price=-1), "admin")[0])
+        status, s = self.api("POST", path, body, "admin")
         self.assertEqual((201, [A1]), (status, s["spaceIds"]))
-        self.assertEqual(409, self.api("POST", path, body, "manager")[0])
+        self.assertEqual(409, self.api("POST", path, body, "admin")[0])
         # 360.000 tien phong gio cao diem, WELCOME10 chi giam tien phong, dich vu 50.000 x 2 gio
         query = urlencode({"spaceId": A1, **t, "promoCode": "WELCOME10", "services": s["code"]})
         _, q = self.api("GET", "/api/v1/bookings/quote?" + query, who="member")
@@ -249,11 +301,82 @@ class DemoTest(unittest.TestCase):
         status, b = self.book(services=[s["code"]])
         self.assertEqual((201, 460000), (status, b["totalAmount"]))
         # doi gia roi xoa: don da dat giu nguyen
-        self.assertEqual(200, self.api("PUT", path + "/" + s["code"], {"price": 90000}, "manager")[0])
-        self.assertEqual(200, self.api("DELETE", path + "/" + s["code"], who="manager")[0])
+        self.assertEqual(200, self.api("PUT", path + "/" + s["code"], {"price": 90000}, "admin")[0])
+        self.assertEqual(200, self.api("DELETE", path + "/" + s["code"], who="admin")[0])
         _, b = self.api("GET", "/api/v1/bookings/" + b["id"], who="member")
         self.assertEqual((460000, 100000), (b["totalAmount"], b["services"][0]["amount"]))
         self.assertEqual(400, self.book("gold", times=slot(14, 16), services=[s["code"]])[0])
+
+    def test_branch_scope(self):
+        far = next(s for s in self.api("GET", "/api/v1/spaces")[1] if s["branchId"] == HCM)
+        near, away = self.confirmed(), self.book("gold", space=far["id"])[1]
+        self.until(lambda: self.api("GET", "/api/v1/payments/checkout/" + away["id"], who="gold")[0] == 200, "Chưa có giao dịch")
+        ids = lambda path, key, who: {x[key] for x in self.api("GET", path, who=who)[1]}
+        for who, mine, other in (("manager", near, away), ("manager.hcm", away, near)):
+            self.assertEqual({mine["id"]}, ids("/api/v1/bookings", "id", who))
+            self.assertEqual({mine["id"]}, ids("/api/v1/payments", "bookingId", who))
+            self.assertNotIn(other["id"], ids("/api/v1/notifications", "bookingId", who))
+            self.assertEqual(403, self.api("GET", "/api/v1/bookings/" + other["id"], who=who)[0])
+            self.assertEqual(403, self.api("GET", "/api/v1/payments/checkout/" + other["id"], who=who)[0])
+            self.assertEqual(403, self.api("POST", "/api/v1/bookings/%s/cancel" % other["id"], {}, who)[0])
+            people = ids("/api/v1/users/directory", "id", who)
+            self.assertIn(mine["userId"], people)
+            self.assertNotIn(other["userId"], people)
+            self.assertEqual(1, len(ids("/api/v1/reports/occupancy", "branchName", who)))
+        self.assertIn(near["id"], ids("/api/v1/notifications", "bookingId", "manager"))
+        self.assertEqual({near["id"], away["id"]}, ids("/api/v1/bookings", "id", "admin"))
+        self.assertEqual({HN, HCM}, ids("/api/v1/payments", "branchId", "admin"))
+        # ghi: khong sua phong chi nhanh khac, khong day phong sang chi nhanh khac
+        plan = dict(slot(18, 19), spaceId=far["id"], reason="X")
+        self.assertEqual(403, self.api("PUT", "/api/v1/spaces/" + far["id"], {"hourlyRate": 1000}, "manager")[0])
+        self.assertEqual(403, self.api("DELETE", "/api/v1/spaces/" + far["id"], who="manager")[0])
+        self.assertEqual(403, self.api("PUT", "/api/v1/spaces/" + A2, {"branchId": HCM}, "manager")[0])
+        self.assertEqual(409, self.api("PUT", "/api/v1/spaces/" + A1, {"branchId": HCM}, "admin")[0])  # con don
+        self.assertEqual(403, self.api("POST", "/api/v1/maintenances", plan, "manager")[0])
+        self.assertEqual(403, self.api("GET", "/api/v1/bookings/impact?" + urlencode(plan), who="manager")[0])
+        status, m = self.api("POST", "/api/v1/maintenances", plan, "manager.hcm")
+        self.assertEqual(201, status)
+        self.assertEqual(403, self.api("POST", "/api/v1/maintenances/%s/close" % m["id"], {}, "manager")[0])
+        self.assertEqual([], self.api("GET", "/api/v1/maintenances", who="manager")[1])
+
+    def test_manage_users(self):
+        path, email = "/api/v1/users", "nv%d@wsh.vn" % time.time_ns()
+        body = {"email": email, "password": "secret1", "fullName": "Nhân viên", "role": "SPACE_MANAGER", "branchIds": [HN]}
+        login = lambda e, p: call(PORT, "POST", "/api/v1/auth/login", {"email": e, "password": p})
+        self.assertEqual(403, self.api("POST", path, body, "manager")[0])
+        for bad in ({"branchIds": []}, {"branchIds": ["x"]}, {"password": "123"}, {"email": "abc"}, {"role": "X"}):
+            self.assertEqual(400, self.api("POST", path, dict(body, **bad), "admin")[0], bad)
+        status, u = self.api("POST", path, body, "admin")
+        self.assertEqual((201, [HN]), (status, u["branches"]))
+        self.assertEqual(409, self.api("POST", path, body, "admin")[0])
+        _, r = login(email, "secret1")
+        h, one = {"Authorization": "Bearer " + r["accessToken"]}, path + "/" + u["id"]
+        me = lambda: call(PORT, "GET", path + "/me", None, h)
+        cities = lambda: {x["branchName"] for x in call(PORT, "GET", "/api/v1/reports/occupancy", None, h)[1]}
+        before = cities()
+        self.api("PATCH", one, {"branchIds": [HCM], "fullName": "Tên mới"}, "admin")  # JWT cu, pham vi moi
+        self.assertEqual("Tên mới", me()[1]["fullName"])
+        self.assertTrue(before.isdisjoint(cities()))
+        after = cities()
+        self.api("PATCH", one, {"branchIds": [HN, HCM]}, "admin")  # mot nguoi quan ly nhieu chi nhanh
+        self.assertEqual(before | after, cities())
+        self.assertEqual(200, self.api("PATCH", one, {"password": "secret2"}, "admin")[0])
+        self.assertEqual((401, 200), (login(email, "secret1")[0], login(email, "secret2")[0]))
+        self.assertEqual(401, call(PORT, "POST", "/api/v1/auth/refresh", {"refreshToken": r["refreshToken"]})[0])
+        self.assertEqual(200, self.api("PATCH", one, {"status": "LOCKED"}, "admin")[0])
+        self.assertEqual((401, 403), (me()[0], login(email, "secret2")[0]))
+        self.api("PATCH", one, {"status": "ACTIVE"}, "admin")
+        self.assertEqual(200, me()[0])
+        admin = path + "/" + self.api("GET", path + "/me", who="admin")[1]["id"]
+        self.assertEqual(400, self.api("PATCH", admin, {"status": "LOCKED"}, "admin")[0])
+        # nguoi co quyen quan ly tai khoan khong dat lai duoc mat khau cua vai tro manh hon
+        roles = path + "/roles"
+        self.assertEqual(400, self.api("POST", roles, {"name": "Nhân sự", "permissions": ["user:manage"]}, "admin")[0])
+        self.assertEqual(201, self.api("POST", roles, {"name": "Nhân sự", "permissions": ["user:manage"], "scope": "ALL"}, "admin")[0])
+        self.assertEqual(200, self.api("PATCH", one, {"role": "NHAN_SU"}, "admin")[0])
+        self.assertEqual(403, call(PORT, "PATCH", admin, {"password": "hacked1"}, h)[0])
+        self.api("PATCH", one, {"role": "MEMBER"}, "admin")
+        self.assertEqual(200, self.api("DELETE", roles + "/NHAN_SU", who="admin")[0])
 
     def test_custom_role(self):
         uid, h = self.new_user()
@@ -263,11 +386,11 @@ class DemoTest(unittest.TestCase):
         self.assertEqual((201, "LE_TAN"), (status, role["code"]))
         self.assertEqual(409, self.api("POST", roles, {"name": "Lễ tân", "permissions": []}, "admin")[0])
         self.assertEqual(400, self.api("POST", roles, {"name": "Y", "permissions": ["root"]}, "admin")[0])
-        self.assertEqual(200, self.api("PATCH", "/api/v1/users/" + uid, {"role": "LE_TAN"}, "admin")[0])
+        self.assertEqual(200, self.api("PATCH", "/api/v1/users/" + uid, {"role": "LE_TAN", "branchIds": [HN]}, "admin")[0])
         see = lambda path: call(PORT, "GET", path, None, h)[0]
         self.assertEqual((200, 403), (see("/api/v1/users/directory"), see("/api/v1/payments")))
         # sua quyen cua vai tro: nguoi dang giu vai tro do nhan ngay
-        self.api("PUT", roles + "/LE_TAN", {"name": "Lễ tân", "permissions": ["payment:all", "user:manage"]}, "admin")
+        self.api("PUT", roles + "/LE_TAN", {"name": "Lễ tân", "permissions": ["payment:all", "user:manage"], "scope": "ALL"}, "admin")
         self.assertEqual((403, 200), (see("/api/v1/users/directory"), see("/api/v1/payments")))
         # co quyen gan vai tro nhung khong duoc gan vai tro manh hon minh
         other, _ = self.new_user()

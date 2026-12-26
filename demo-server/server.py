@@ -67,6 +67,7 @@ def stop_all():
 gateway = App("api-gateway")
 ROUTES = [("/api/v1/auth", "user-service"), ("/api/v1/users", "user-service"),
           ("/api/v1/branches", "space-service"), ("/api/v1/services", "space-service"),
+          ("/api/v1/maintenances", "space-service"),
           ("/api/v1/spaces", "space-service"),
           ("/api/v1/bookings", "booking-service"), ("/api/v1/reports", "booking-service"),
           ("/api/v1/payments", "payment-service"), ("/api/v1/notifications", "notification-service")]
@@ -93,6 +94,8 @@ def apply_current_role(req):
         now_ = infra("POST", "/redis/get", {"key": "authz:" + req.user["sub"]})["value"]
     except OSError:
         return None
+    if now_ and now_.get("status") == "LOCKED":
+        raise ApiError(401, "Tài khoản đã bị khóa.")
     if not now_ or all(req.user.get(k) == v for k, v in now_.items()):
         return None
     return "Bearer " + jwt_encode(dict(req.user, **now_), max(1, req.user["exp"] - int(time.time())))
@@ -204,7 +207,7 @@ def demo_reset(req):
     set_offset(0)
     infra("POST", "/internal/reset")
     skipped = []
-    for name in ("user-service", "booking-service", "payment-service", "notification-service"):
+    for name in ("user-service", "space-service", "booking-service", "payment-service", "notification-service"):
         try:
             call_service(name, "POST", "/internal/reset")
         except OSError:

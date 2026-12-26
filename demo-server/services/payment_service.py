@@ -18,7 +18,7 @@ db = Database("payment_db", MESSAGING_SCHEMA + """
 CREATE TABLE IF NOT EXISTS payment_transactions(
   id TEXT PRIMARY KEY, booking_id TEXT UNIQUE NOT NULL, user_id TEXT NOT NULL, provider TEXT NOT NULL,
   amount INTEGER NOT NULL, status TEXT NOT NULL, provider_ref TEXT, payment_url TEXT,
-  refund_amount INTEGER DEFAULT 0, paid_at TEXT);
+  refund_amount INTEGER DEFAULT 0, paid_at TEXT, branch_id TEXT);
 """)
 
 
@@ -97,7 +97,8 @@ factory = PaymentGatewayFactory([VNPayGateway(), StripeGateway(), MoMoGateway()]
 def view(p):
     return {"id": p["id"], "bookingId": p["booking_id"], "provider": p["provider"], "amount": p["amount"],
             "status": p["status"], "providerRef": p["provider_ref"], "providerUrl": p["payment_url"],
-            "refundAmount": p["refund_amount"], "paidAt": p["paid_at"]}
+            "refundAmount": p["refund_amount"], "paidAt": p["paid_at"],
+            "branchId": p["branch_id"]}
 
 
 def find(con, booking_id):
@@ -109,7 +110,8 @@ def must_find(booking_id, req=None):
     rows = db.query("SELECT * FROM payment_transactions WHERE booking_id=?", (booking_id,))
     if not rows:
         raise ApiError(404, "Giao dịch chưa được khởi tạo, thử lại sau giây lát.")
-    if req and rows[0]["user_id"] != req.user["sub"] and not req.can("payment:all"):
+    if req and rows[0]["user_id"] != req.user["sub"] and not (
+            req.can("payment:all") and req.in_scope(rows[0]["branch_id"])):
         raise ApiError(403, "Giao dịch này không thuộc về bạn.")
     return rows[0]
 
@@ -118,7 +120,8 @@ def do_refund(con, p, amount):
     refund_ref = factory.get_gateway(p["provider"]).refund(p["provider_ref"], amount)
     con.execute("UPDATE payment_transactions SET status='REFUNDED', refund_amount=? WHERE id=?", (amount, p["id"]))
     outbox_add(con, "payment.refunded", p["booking_id"], {
-        "bookingId": p["booking_id"], "userId": p["user_id"], "refundAmount": amount, "refundRef": refund_ref})
+        "bookingId": p["booking_id"], "userId": p["user_id"], "refundAmount": amount, "refundRef": refund_ref,
+        "branchId": p["branch_id"]})
 
 
 def on_event(con, key, data):
@@ -126,8 +129,9 @@ def on_event(con, key, data):
     if key == "booking.created" and not p:
         ref, url = factory.get_gateway(data["provider"]).initiate(data["bookingId"], data["amount"])
         con.execute("INSERT INTO payment_transactions(id,booking_id,user_id,provider,amount,status,provider_ref,"
-                    "payment_url) VALUES(?,?,?,?,?,'PENDING',?,?)",
-                    (str(uuid.uuid4()), data["bookingId"], data["userId"], data["provider"], data["amount"], ref, url))
+                    "payment_url,branch_id) VALUES(?,?,?,?,?,'PENDING',?,?,?)",
+                    (str(uuid.uuid4()), data["bookingId"], data["userId"], data["provider"], data["amount"], ref, url,
+                     data.get("branchId")))
     elif key == "booking.cancelled" and p:
         if p["status"] == "PENDING":
             con.execute("UPDATE payment_transactions SET status='CANCELLED' WHERE id=?", (p["id"],))
@@ -178,7 +182,9 @@ def checkout(req, booking_id):
 
 @app.route("GET", "/api/v1/payments", "payment:all")
 def transactions(req):
-    return [view(p) for p in db.query("SELECT * FROM payment_transactions ORDER BY rowid DESC LIMIT 200")]
+    where, args = req.scope_sql()
+    return [view(p) for p in db.query(
+        "SELECT * FROM payment_transactions WHERE %s ORDER BY rowid DESC LIMIT 200" % where, args)]
 
 
 @app.route("POST", "/internal/sample")
@@ -186,9 +192,10 @@ def add_samples(req):
     with db.tx() as con:
         for s in req.body["payments"]:
             ref, url = factory.get_gateway(s["provider"]).initiate(s["bookingId"], s["amount"])
-            con.execute("INSERT OR IGNORE INTO payment_transactions VALUES(?,?,?,?,?,?,?,?,?,?)",
+            con.execute("INSERT OR IGNORE INTO payment_transactions VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                         (str(uuid.uuid4()), s["bookingId"], s["userId"], s["provider"], s["amount"], s["status"], ref,
-                         url, s["refundAmount"], None if s["status"] == "FAILED" else s["paidAt"]))
+                         url, s["refundAmount"], None if s["status"] == "FAILED" else s["paidAt"],
+                         s["branchId"]))
     return {"ok": True}
 
 

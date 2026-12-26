@@ -191,14 +191,14 @@ main.wideview{max-width:none;padding:0}
 .kpis div:first-child{border-left:0}
 .kpis b{display:block;font-size:26px;line-height:1.3;font-weight:600;letter-spacing:-.01em}
 .two{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:48px}
-.cols{display:grid;grid-template-columns:repeat(7,1fr);height:220px;border-bottom:1px solid var(--line)}
+.cols{display:grid;height:220px;border-bottom:1px solid var(--line)}
 .col{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;font-size:12.5px;outline-offset:-2px}
 .col i{width:24px;border-radius:4px 4px 0 0;background:#1E8A5F}
 .col:hover i,.col:focus i{background:var(--pine)}
 .tip{display:none;position:absolute;bottom:100%;left:50%;transform:translate(-50%,28px);background:var(--ink);color:#fff;border-radius:8px;padding:8px 12px;white-space:nowrap;z-index:5;pointer-events:none}
 .tip b{display:block;font-size:14px}
 .col:hover .tip,.col:focus .tip{display:block}
-.xax{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:12.5px;color:var(--soft);padding-top:6px}
+.xax{display:grid;text-align:center;font-size:12.5px;color:var(--soft);padding-top:6px}
 tr.go{cursor:pointer}tr.go:hover{background:var(--mist)}
 .link{border:0;background:none;padding:0;color:var(--pine);font-weight:500;cursor:pointer;text-align:left}
 .link:hover{text-decoration:underline}
@@ -207,6 +207,7 @@ tr.go{cursor:pointer}tr.go:hover{background:var(--mist)}
 .block.ops.PENDING_HOLD{background:var(--sun);border-color:#E3C65B;color:var(--sun-ink)}
 .block.ops.CHECKED_IN{background:var(--pine);border-color:var(--pine);color:#fff}
 .block.ops.COMPLETED{background:#EDF1EF;border-color:#CBD5D0;color:var(--soft)}
+.block.ops.MAINT,.legend .maint{background:repeating-linear-gradient(135deg,#F6DAD6 0 6px,#FCEBE9 6px 12px);border-color:#DFA29B;color:#7A1C15}
 .block.ops:hover{filter:brightness(.96)}
 .sample{background:var(--sun);color:var(--sun-ink);border-radius:8px;padding:10px 14px;margin-bottom:20px;font-size:14px}
 .tally{margin-bottom:8px}
@@ -220,11 +221,16 @@ tr.go{cursor:pointer}tr.go:hover{background:var(--mist)}
 .stack legend{font-size:13px;color:var(--soft);padding:0;margin-bottom:6px}
 .tick{display:flex;align-items:center;gap:8px;font-size:14px}
 .tick input{width:17px;height:17px;accent-color:var(--pine);margin:0}
+#maintDlg{width:min(560px,94vw)}
+.hit{border:1px solid var(--line);border-radius:8px;padding:12px 14px;font-size:14px;max-height:190px;overflow:auto}
+.hit.bad{background:var(--red-bg);border-color:#EBC4C0}
+.hit ul{margin:6px 0 0;padding-left:18px}
 #serviceDlg{width:min(480px,94vw)}
 .extras{border:0;padding:0;margin:14px 0 0;display:grid;gap:8px}
 .extras legend{font-size:13px;color:var(--soft);padding:0;margin-bottom:6px}
 .extras .num{margin-left:auto}
-#roleDlg{width:min(520px,94vw)}
+#roleDlg,#userDlg{width:min(520px,94vw)}
+#side .where{margin:0 0 8px;padding:0 14px;font-size:13px}
 .acts-cell{white-space:nowrap}.acts-cell .btn+.btn{margin-left:6px}
 .page>p.lead{color:var(--soft);max-width:70ch;margin:-10px 0 20px}
 @media(max-width:1060px){.kpis{grid-template-columns:1fr 1fr}.kpis div:nth-child(3){border-left:0}.kpis div:nth-child(n+3){border-top:1px solid var(--line)}.two{grid-template-columns:minmax(0,1fr);gap:0}}
@@ -321,13 +327,19 @@ tr.go{cursor:pointer}tr.go:hover{background:var(--mist)}
     <div>
       <section class="page" data-page="overview" hidden>
         <div class="head"><h1>Tổng quan</h1></div>
+        <div class="filters" id="ovFilter">
+          <label class="field">Chi nhánh<select id="vBranch"></select></label>
+          <label class="field">Thời gian<select id="vPeriod"><option value="today">Hôm nay</option><option value="7" selected>7 ngày qua</option><option value="30">30 ngày qua</option><option value="month">Tháng này</option><option value="next">7 ngày tới</option><option value="custom">Tự chọn</option></select></label>
+          <label class="field" hidden>Từ ngày<input id="vFrom" type="date"></label>
+          <label class="field" hidden>Đến ngày<input id="vTo" type="date"></label>
+        </div>
         <div id="ovNote"></div>
         <div class="kpis" id="ovKpi"></div>
         <div class="two">
-          <section class="part"><h2>Doanh thu 7 ngày qua</h2><div id="ovChart"></div></section>
+          <section class="part"><h2>Doanh thu theo ngày thanh toán</h2><div id="ovChart"></div></section>
           <section class="part"><h2>Sắp đến giờ check-in</h2><div class="wide"><table id="ovNext"></table></div></section>
         </div>
-        <section class="part"><h2>Công suất 7 ngày tới</h2><div class="wide"><table id="report"></table></div></section>
+        <section class="part"><h2>Công suất theo ngày sử dụng</h2><div class="wide"><table id="report"></table></div></section>
       </section>
       <section class="page" data-page="calendar" hidden>
         <div class="head"><h1>Lịch phòng</h1></div><div class="row" style="margin-bottom:20px">
@@ -339,7 +351,7 @@ tr.go{cursor:pointer}tr.go:hover{background:var(--mist)}
         <div class="sched" id="opsGrid" tabindex="0" role="region" aria-label="Lịch các phòng trong ngày"></div>
         <div class="legend">
           <span><i style="background:var(--sun)"></i>Chờ thanh toán</span><span><i style="background:var(--leaf)"></i>Đã xác nhận</span>
-          <span><i style="background:var(--pine)"></i>Đang sử dụng</span><span><i style="background:#EDF1EF"></i>Hoàn tất</span>
+          <span><i style="background:var(--pine)"></i>Đang sử dụng</span><span><i style="background:#EDF1EF"></i>Hoàn tất</span><span><i class="maint"></i>Bảo trì</span>
         </div>
       </section>
       <section class="page" data-page="orders" hidden>
@@ -372,15 +384,26 @@ tr.go{cursor:pointer}tr.go:hover{background:var(--mist)}
       <section class="page" data-page="services" hidden>
         <div class="head"><h1>Dịch vụ</h1><button class="btn main" id="newService" data-act="newservice">Thêm dịch vụ</button></div>
         <p class="lead">Dịch vụ giá 0đ là tiện ích có sẵn của phòng. Dịch vụ có giá thì khách chọn thêm khi đặt chỗ.</p>
+        <p class="lead" id="svcNote" hidden>Danh mục dùng chung cho mọi chi nhánh nên chỉ người quản lý toàn hệ thống sửa được. Để chọn dịch vụ cho từng phòng, vào trang Không gian và bấm Sửa.</p>
         <div class="wide"><table id="serviceList"></table></div>
+      </section>
+      <section class="page" data-page="maintenance" hidden>
+        <div class="head"><h1>Bảo trì</h1><button class="btn main" id="newMaint" data-act="newmaint">Lập phiếu bảo trì</button></div>
+        <p class="lead">Phòng chỉ bị khóa trong thời gian ghi trên phiếu. Đơn trùng giờ được hủy, hoàn 100% và báo cho khách.</p>
+        <div class="filters" style="max-width:600px">
+          <label class="field">Phòng<select id="bRoom"><option value="">Tất cả</option></select></label>
+          <label class="field">Trạng thái<select id="bStatus"><option value="">Tất cả</option><option value="ACTIVE">Đang bảo trì</option><option value="SCHEDULED">Sắp tới</option><option value="DONE">Đã xong</option><option value="CANCELLED">Đã hủy</option></select></label>
+        </div>
+        <div class="wide"><table id="maintList"></table></div>
       </section>
       <section class="page" data-page="branches" hidden>
         <div class="head"><h1>Chi nhánh</h1><button class="btn main" id="newBranch" data-act="newbranch">Thêm chi nhánh</button></div>
         <div class="wide"><table id="branchList"></table></div>
       </section>
       <section class="page" data-page="users" hidden>
-        <div class="head"><h1>Tài khoản</h1></div>
-        <div class="filters" style="max-width:340px"><label class="field">Tìm<input id="uText" type="search" placeholder="Tên hoặc email"></label></div>
+        <div class="head"><h1>Tài khoản</h1><button class="btn main" id="newUser" data-act="newuser">Thêm tài khoản</button></div>
+        <div class="filters" style="max-width:600px"><label class="field">Tìm<input id="uText" type="search" placeholder="Tên hoặc email"></label>
+          <label class="field">Vai trò<select id="uRole"><option value="">Tất cả</option></select></label></div>
         <div class="wide"><table id="users"></table></div>
       </section>
       <section class="page" data-page="members" hidden>
@@ -454,6 +477,17 @@ tr.go{cursor:pointer}tr.go:hover{background:var(--mist)}
     <div class="acts"><button type="button" class="btn" data-act="closebranch">Đóng</button><button class="btn main">Lưu</button></div>
   </form>
 </dialog>
+<dialog id="maintDlg" aria-labelledby="maintTitle"><h2 id="maintTitle">Lập phiếu bảo trì</h2>
+  <form id="maintForm" class="stack">
+    <label class="field">Phòng<select name="spaceId" required></select></label>
+    <div class="pair" style="margin:0"><label class="field">Bắt đầu<input name="start" type="datetime-local" step="1800" required></label>
+      <label class="field">Kết thúc<input name="end" type="datetime-local" step="1800" required></label></div>
+    <label class="field">Lý do, khách sẽ thấy<input name="reason" required maxlength="200" placeholder="Sửa điều hòa"></label>
+    <div id="maintHit" class="hit" aria-live="polite"></div>
+    <p class="msg" role="alert" hidden></p>
+    <div class="acts"><button type="button" class="btn" data-act="closedlg" data-dlg="maintDlg">Đóng</button><button class="btn main" id="maintSave">Lập phiếu</button></div>
+  </form>
+</dialog>
 <dialog id="serviceDlg" aria-labelledby="serviceTitle"><h2 id="serviceTitle"></h2>
   <form id="serviceForm" class="stack">
     <label class="field">Tên dịch vụ<input name="name" required maxlength="60" placeholder="Trà và bánh"></label>
@@ -478,9 +512,23 @@ tr.go{cursor:pointer}tr.go:hover{background:var(--mist)}
 <dialog id="roleDlg" aria-labelledby="roleTitle"><h2 id="roleTitle"></h2>
   <form id="roleForm" class="stack">
     <label class="field">Tên vai trò<input name="name" required maxlength="40" placeholder="Lễ tân"></label>
+    <label class="field">Phạm vi dữ liệu<select name="scope"><option value="BRANCH">Chỉ các chi nhánh được giao</option><option value="ALL">Toàn hệ thống</option></select></label>
+    <p class="soft" id="scopeNote" style="margin:0"></p>
     <div id="rolePerms" class="stack" style="margin:0"></div>
     <p class="msg" role="alert" hidden></p>
     <div class="acts"><button type="button" class="btn" data-act="closedlg" data-dlg="roleDlg">Đóng</button><button class="btn main">Lưu</button></div>
+  </form>
+</dialog>
+<dialog id="userDlg" aria-labelledby="userTitle"><h2 id="userTitle"></h2>
+  <form id="userForm" class="stack" autocomplete="off">
+    <label class="field">Họ tên<input name="fullName" required maxlength="80"></label>
+    <label class="field">Email<input name="email" type="email" required autocomplete="off"></label>
+    <label class="field"><span id="pwLabel"></span><input name="password" type="password" minlength="6" autocomplete="new-password"></label>
+    <label class="field">Vai trò<select name="role"></select></label>
+    <fieldset id="userBranches"><legend>Chi nhánh quản lý, chọn được nhiều</legend><div style="display:grid;gap:8px;max-height:200px;overflow:auto"></div></fieldset>
+    <label class="field" id="userStatus">Trạng thái<select name="status"><option value="ACTIVE">Đang hoạt động</option><option value="LOCKED">Khóa, không đăng nhập được</option></select></label>
+    <p class="msg" role="alert" hidden></p>
+    <div class="acts"><button type="button" class="btn" data-act="closedlg" data-dlg="userDlg">Đóng</button><button class="btn main">Lưu</button></div>
   </form>
 </dialog>
 <dialog id="ask" aria-labelledby="askTitle"><h2 id="askTitle"></h2><p id="askText"></p><form method="dialog" class="acts"><button class="btn" value="no" id="askNo"></button><button class="btn warn" value="yes" id="askYes"></button></form></dialog>
@@ -498,10 +546,10 @@ const isoDay = t => new Date(new Date(t).getTime() + 7 * HOUR).toISOString().sli
 const label = i => `${String(OPEN + (i >> 1)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`;
 const at = (day, i) => `${day}T${label(i)}:00+07:00`;
 const PERM_GROUPS = [
-  ['Vận hành', { 'report:view': 'Xem tổng quan và báo cáo công suất', 'booking:all': 'Xem và xử lý đơn của mọi khách', 'payment:all': 'Xem mọi giao dịch', 'notification:all': 'Xem mọi thông báo' }],
-  ['Cơ sở', { 'space:manage': 'Quản lý không gian và dịch vụ', 'branch:manage': 'Quản lý chi nhánh' }],
+  ['Vận hành', { 'report:view': 'Xem tổng quan và báo cáo công suất', 'booking:all': 'Xem và xử lý đơn của khách', 'payment:all': 'Xem giao dịch', 'notification:all': 'Xem thông báo của khách' }],
+  ['Cơ sở', { 'space:manage': 'Quản lý không gian, dịch vụ và bảo trì', 'branch:manage': 'Quản lý chi nhánh' }],
   ['Hội viên', { 'member:manage': 'Cấu hình hạng và gán hạng cho khách' }],
-  ['Phân quyền', { 'user:manage': 'Gán vai trò cho tài khoản', 'role:manage': 'Tạo và sửa vai trò' }]];
+  ['Phân quyền', { 'user:manage': 'Thêm, sửa, khóa tài khoản và gán vai trò', 'role:manage': 'Tạo và sửa vai trò' }]];
 const PERMS = Object.assign({}, ...PERM_GROUPS.map(g => g[1]));
 // Ban Spring Boot chi co 3 vai tro va 2 hang co dinh, khong tra ve danh sach quyen
 const MANAGER = ['report:view', 'booking:all', 'payment:all', 'notification:all', 'space:manage'];
@@ -513,7 +561,7 @@ const TYPES = { MEETING_ROOM: 'Phòng họp', HOT_DESK: 'Bàn lẻ', PRIVATE_OFF
 const AMENITY = { Projector: 'Máy chiếu', Whiteboard: 'Bảng trắng', VideoConf: 'Họp trực tuyến', Wifi6: 'Wi-Fi 6', Monitor27: 'Màn hình 27 inch', CoffeeBar: 'Quầy cà phê' };
 const STATUS = { PENDING_HOLD: 'Chờ thanh toán', CONFIRMED: 'Đã xác nhận', CHECKED_IN: 'Đang sử dụng', COMPLETED: 'Hoàn tất', CANCELLED: 'Đã hủy', EXPIRED: 'Hết hạn', REFUNDED: 'Đã hoàn tiền' };
 const FIXED_SERVICES = Object.entries(AMENITY).map(([code, name]) => ({ code, name, price: 0, unit: 'BOOKING', status: 'ACTIVE' })); // ban Spring Boot chua co danh muc
-const EVENT = { 'booking.created': 'Tạo đơn', 'booking.confirmed': 'Xác nhận đơn', 'booking.cancelled': 'Đóng đơn', 'payment.succeeded': 'Thanh toán thành công', 'payment.failed': 'Thanh toán thất bại', 'payment.refunded': 'Hoàn tiền', 'booking.reminder': 'Nhắc lịch' };
+const EVENT = { 'booking.created': 'Tạo đơn', 'booking.confirmed': 'Xác nhận đơn', 'booking.cancelled': 'Đóng đơn', 'payment.succeeded': 'Thanh toán thành công', 'payment.failed': 'Thanh toán thất bại', 'payment.refunded': 'Hoàn tiền', 'booking.reminder': 'Nhắc lịch', 'maintenance.scheduled': 'Lập phiếu bảo trì', 'maintenance.closed': 'Đóng phiếu bảo trì' };
 const DBS = { 'user-service': 'PostgreSQL user_db', 'space-service': 'PostgreSQL space_db, Redis cache', 'booking-service': 'PostgreSQL booking_db, Redis lock', 'payment-service': 'PostgreSQL payment_db', 'notification-service': 'MongoDB notif_db' };
 const PAY = { PENDING: 'Chờ thanh toán', SUCCEEDED: 'Đã thu', FAILED: 'Thất bại', CANCELLED: 'Đã hủy', REFUNDED: 'Đã hoàn tiền' };
 const GATE = { VNPAY: 'VNPay', STRIPE: 'Stripe', MOMO: 'MoMo' };
@@ -579,18 +627,24 @@ function fillServices(list) {
   put('amenity', '<option value="">Tất cả</option>' + list.filter(x => !x.price && x.status === 'ACTIVE').map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join(''));
   $('amenity').value = [...$('amenity').options].some(o => o.value === v) ? v : '';
 }
+// Pham vi: me.branches la null (toan he thong) hoac danh sach chi nhanh. Backend moi la noi chan that su
+const inScope = id => !me || !Array.isArray(me.branches) || me.branches.includes(id);
+const myRooms = () => allSpaces.filter(s => inScope(s.branchId)), myOrders = () => orders.filter(o => inScope(o.branchId || room(o).branchId));
+const branchName = id => { const b = branches.find(x => x.id === id); return !b ? '' : branches.filter(x => x.city === b.city).length > 1 ? b.name : b.city; };
+let branchKey = '';
 function fillBranches(list) {
-  if (JSON.stringify(list) === JSON.stringify(branches)) return;
-  branches = list;
+  const key = JSON.stringify([list, me && me.branches]); if (key === branchKey) return;
+  branchKey = key; branches = list;
   const opts = list.map(b => `<option value="${b.id}">${esc(list.filter(x => x.city === b.city).length > 1 ? b.name : b.city)}</option>`).join('');
-  ['branch', 'cBranch', 'oBranch', 'sBranch'].forEach(id => { const v = $(id).value; $(id).innerHTML = '<option value="">Tất cả</option>' + opts; $(id).value = v; });
-  $('spaceForm').elements.branchId.innerHTML = opts;
+  const mine = list.filter(b => inScope(b.id)).map(b => `<option value="${b.id}">${esc(branchName(b.id))}</option>`).join('');
+  ['branch', 'vBranch', 'cBranch', 'oBranch', 'sBranch'].forEach(id => { const v = $(id).value; $(id).innerHTML = '<option value="">Tất cả</option>' + (id === 'branch' ? opts : mine); $(id).value = v; if ($(id).selectedIndex < 0) $(id).value = ''; });
+  $('spaceForm').elements.branchId.innerHTML = mine;
 }
 function logout(msg) {
   token = ''; me = null; saved.set(null); availSeq++; roomsSeq++; quoteSeq++;
   orders = []; events = []; pick = quote = null; promo = ''; openFlows.clear();
   pays = []; people = {}; page = 'overview'; detail = ''; opened.clear(); opened.add('ops');
-  ['orders', 'notes', 'side', 'ovNote', 'ovKpi', 'ovChart', 'ovNext', 'report', 'opsGrid', 'aOrders', 'oCount', 'aPays', 'pCount', 'manage', 'serviceList', 'branchList', 'users', 'roles', 'memberList', 'tierList', 'orderBox'].forEach(id => put(id, ''));
+  ['orders', 'notes', 'side', 'ovNote', 'ovKpi', 'ovChart', 'ovNext', 'report', 'opsGrid', 'aOrders', 'oCount', 'aPays', 'pCount', 'manage', 'maintList', 'serviceList', 'branchList', 'users', 'roles', 'memberList', 'tierList', 'orderBox'].forEach(id => put(id, ''));
   document.querySelectorAll('.page input[type=search], #oDay').forEach(i => i.value = '');
   closeDialogs();
   $('password').value = ''; $('loginMsg').textContent = msg || ''; $('loginMsg').hidden = !msg;
@@ -762,7 +816,7 @@ async function hold() {
     const b = await api('POST', '/bookings', body);
     pick = null; quote = null; extras.clear(); drawPanel(); toast(`Đã giữ chỗ ${b.bookingCode}. Thanh toán trong 10 phút.`);
     await refresh(true); go('orders'); scrollTo(0, 0); loadAvail();
-  } catch (e) { toast(e.status === 409 ? 'Khung giờ này vừa có người đặt. Chọn giờ khác nhé.' : e.message, true); loadAvail(); if (e.status === 400) loadRooms().then(() => { $('panel')._html = ''; drawPanel(); }); }
+  } catch (e) { toast(e.status === 409 && !(e.data && e.data.blockedBy === 'MAINTENANCE') ? 'Khung giờ này vừa có người đặt. Chọn giờ khác nhé.' : e.message, true); loadAvail(); if (e.status === 400) loadRooms().then(() => { $('panel')._html = ''; drawPanel(); }); }
 }
 
 // ------------------------------------------------------------ Don dat cho
@@ -820,6 +874,7 @@ function openSpace(s) {
   if (s) ['name', 'code', 'branchId', 'spaceType', 'status', 'capacity', 'hourlyRate'].forEach(k => f[k].value = s[k]);
   const tick = x => `<label><input type="checkbox" value="${esc(x.code)}" ${s && s.amenities.includes(x.code) ? 'checked' : ''}>${esc(x.name)}${x.price ? `, ${svcPrice(x)}` : ''}${x.status === 'ACTIVE' ? '' : ' (tạm ngừng)'}</label>`;
   $('spaceFree').innerHTML = services.filter(x => !x.price).map(tick).join(''); $('spacePaid').innerHTML = services.filter(x => x.price).map(tick).join('');
+  const off = f.status.querySelector('[value=MAINTENANCE]'); off.hidden = off.disabled = !fixedMaint;
   $('spacePaid').parentNode.hidden = !services.some(x => x.price);
   $('spaceDlg').showModal(); f.name.focus();
 }
@@ -854,15 +909,18 @@ const ACTS = {
   space: (_, d) => act(() => api('PUT', '/spaces/' + d.id, { status: d.to }), 'Đã cập nhật').then(loadRooms),
   group: (_, d) => { opened.has(d.group) ? opened.delete(d.group) : opened.add(d.group); drawSide(); },
   closedlg: (_, d) => $(d.dlg).close(),
+  newmaint: (_, d) => openMaint(d.id), maintpage: () => { if (can('space:manage')) { page = 'maintenance'; opened.add('place'); go('admin'); return refresh(true); } },
+  closemaint: (_, d) => { const m = maints.find(x => x.id === d.id), now_ = m.status === 'ACTIVE'; ask(now_ ? 'Kết thúc bảo trì sớm?' : 'Hủy phiếu bảo trì?', 'Phòng nhận đơn lại ngay. Các đơn đã hủy vì phiếu này không được khôi phục.', 'Giữ phiếu', now_ ? 'Kết thúc' : 'Hủy phiếu', () => act(() => api('POST', `/maintenances/${m.id}/close`, {}), 'Đã đóng phiếu, phòng nhận đơn lại').then(loadAvail)); },
   newservice: () => openService(), editservice: (_, d) => openService(services.find(x => x.code === d.code)),
   delservice: (_, d) => ask(`Xóa dịch vụ ${d.name}?`, 'Dịch vụ sẽ được gỡ khỏi mọi phòng. Đơn đã đặt vẫn giữ dịch vụ và giá cũ.', 'Giữ lại', 'Xóa dịch vụ', () => act(() => api('DELETE', '/services/' + d.code), 'Đã xóa ' + d.name).then(loadRooms)),
   newtier: () => openTier(), edittier: (_, d) => openTier(tiers.find(x => x.code === d.code)),
   deltier: (_, d) => ask(`Xóa hạng ${d.name}?`, 'Hạng đã xóa không khôi phục được.', 'Giữ lại', 'Xóa hạng', () => act(() => api('DELETE', '/users/tiers/' + d.code), 'Đã xóa hạng ' + d.name)),
+  newuser: () => openUser(), edituser: (_, d) => openUser(accounts.find(x => x.id === d.id)),
   newrole: () => openRole(), editrole: (_, d) => openRole(roles.find(x => x.code === d.code)),
   delrole: (_, d) => ask(`Xóa vai trò ${d.name}?`, 'Vai trò đã xóa không khôi phục được.', 'Giữ lại', 'Xóa vai trò', () => act(() => api('DELETE', '/users/roles/' + d.code), 'Đã xóa vai trò ' + d.name)),
 };
-// Doi vai tro o trang Tai khoan, doi hang o trang Hoi vien
-[['users', '.role', 'role', 'Đã đổi vai trò'], ['memberList', '.tier', 'membershipTier', 'Đã đổi hạng']].forEach(([table, sel, key, ok]) => $(table).addEventListener('change', async e => {
+// Doi hang o trang Hoi vien
+[['memberList', '.tier', 'membershipTier', 'Đã đổi hạng']].forEach(([table, sel, key, ok]) => $(table).addEventListener('change', async e => {
   const s = e.target.closest(sel); if (!s) return; s.disabled = true;
   const done = await act(() => api('PATCH', '/users/' + s.dataset.id, { [key]: s.value }), ok);
   if (!done) s.value = s.dataset.was;
@@ -919,7 +977,7 @@ async function applyRole(u) {
   toast(moved ? 'Vai trò của bạn vừa đổi thành ' + roleName(me) : perms ? 'Quyền của bạn vừa được cập nhật' : tier ? 'Hạng của bạn vừa đổi thành ' + rank : `Ưu đãi hạng ${rank} vừa thay đổi`);
   go(view); loadQuote();
 }
-const rights = u => JSON.stringify([u.role, u.permissions, u.membershipTier, u.membership]);
+const rights = u => JSON.stringify([u.role, u.permissions, u.membershipTier, u.membership, u.branches]);
 async function pull() {
   if (!me) return;
   const who = token;
@@ -933,7 +991,7 @@ async function pull() {
     offset = info.offset * 1000; events = info.events;
     $('clock').textContent = 'Giờ hệ thống: ' + new Date(info.now).toLocaleString('vi-VN', { ...TZ, weekday: 'long', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     put('queues', Object.entries(info.queues).map(([k, v]) => `${esc(k)}: ${v} đang chờ`).join('. '));
-    put('events', events.map(e => `<div><b>${EVENT[e.routingKey] || esc(e.routingKey)}</b> <span class="soft num">${esc(e.at)}</span><br><span class="soft">${esc(e.routingKey)}, từ ${esc(e.publisher)} tới ${e.queues.map(esc).join(', ') || 'không service nào'}. Đơn ${esc(e.payload.bookingCode || e.payload.bookingId.slice(0, 8))}</span></div>`).join('') || '<div class="soft">Chưa có sự kiện. Đặt một chỗ để xem các service trao đổi với nhau.</div>');
+    put('events', events.map(e => `<div><b>${EVENT[e.routingKey] || esc(e.routingKey)}</b> <span class="soft num">${esc(e.at)}</span><br><span class="soft">${esc(e.routingKey)}, từ ${esc(e.publisher)} tới ${e.queues.map(esc).join(', ') || 'không service nào'}. ${e.payload.bookingId ? 'Đơn ' + esc(e.payload.bookingCode || e.payload.bookingId.slice(0, 8)) : 'Phòng ' + esc(e.payload.spaceCode)}</span></div>`).join('') || '<div class="soft">Chưa có sự kiện. Đặt một chỗ để xem các service trao đổi với nhau.</div>');
   }
   if (Array.isArray(bk)) orders = bk;
   put('orders', !Array.isArray(bk) ? `<p class="msg">${esc(bk.message)}</p>` : bk.filter(o => o.userId === me.id).map(o => orderRow(o)).join('') || '<div class="empty"><b>Chưa có đơn nào</b>Chọn phòng và khung giờ để đặt chỗ đầu tiên.<br><button class="btn" data-go="book">Xem lịch phòng</button></div>');
@@ -945,13 +1003,13 @@ async function pull() {
   }).join(''));
   if (view === 'admin') await staff();
   if (who !== token) return;
-  go(view); drawDays(); drawSched(); tick();
+  fillBranches(branches); go(view); drawDays(); drawSched(); tick();
 }
 // ------------------------------------------------------------ Quan tri
 const MENU = [
   { key: 'overview', name: 'Tổng quan', need: 'report:view', icon: 'M4 13h6V4H4zM4 20h6v-4H4zM14 20h6v-9h-6zM14 4v4h6V4z' },
   { group: 'ops', name: 'Vận hành', icon: 'M4 6h16v14H4zM4 10.5h16M8 3v4M16 3v4', items: [['calendar', 'Lịch phòng', 'booking:all'], ['orders', 'Đơn đặt chỗ', 'booking:all'], ['payments', 'Giao dịch', 'payment:all']] },
-  { group: 'place', name: 'Cơ sở', icon: 'M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3', items: [['spaces', 'Không gian', 'space:manage'], ['services', 'Dịch vụ', 'space:manage'], ['branches', 'Chi nhánh', 'space:manage|branch:manage']] },
+  { group: 'place', name: 'Cơ sở', icon: 'M5 21V4h9v17M14 9h5v12M3 21h18M8 8h3M8 12h3M8 16h3', items: [['spaces', 'Không gian', 'space:manage'], ['services', 'Dịch vụ', 'space:manage'], ['maintenance', 'Bảo trì', 'space:manage'], ['branches', 'Chi nhánh', 'space:manage|branch:manage']] },
   { group: 'member', name: 'Hội viên', icon: 'M12 14a5 5 0 1 0 0-10 5 5 0 0 0 0 10zM8.500 13 7 21l5-2.500L17 21l-1.500-8', items: [['members', 'Danh sách hội viên', 'member:manage'], ['tiers', 'Hạng và ưu đãi', 'member:manage']] },
   { group: 'access', name: 'Phân quyền', icon: 'M12 3l7 3v5c0 4.500-3 8-7 10-4-2-7-5.500-7-10V6zM9 12l2 2 4-4', items: [['users', 'Tài khoản', 'user:manage'], ['roles', 'Vai trò', 'role:manage']] }];
 const opened = new Set(['ops']);
@@ -963,15 +1021,15 @@ const shortDay = t => new Date(t).toLocaleDateString('vi-VN', { ...TZ, day: '2-d
 const net = p => ({ SUCCEEDED: p.amount, REFUNDED: p.amount - p.refundAmount })[p.status] || 0;
 const none = (n, text) => `<tr><td colspan="${n}" class="empty">${text}</td></tr>`;
 const st = (k, text) => `<span class="st ${k}">${text}</span>`;
-let fixedServices = false, fixedLists = false, report = [], accounts = [], members = [], roles = [], tiers = [], staffErr = '';
-function closeDialogs() { ['spaceDlg', 'branchDlg', 'serviceDlg', 'orderDlg', 'tierDlg', 'roleDlg', 'ask'].forEach(id => { if ($(id).open) $(id).close('no'); }); }
+let maints = [], fixedMaint = false, fixedServices = false, fixedLists = false, report = [], accounts = [], members = [], roles = [], tiers = [], staffErr = '';
+function closeDialogs() { ['spaceDlg', 'branchDlg', 'serviceDlg', 'maintDlg', 'orderDlg', 'tierDlg', 'roleDlg', 'userDlg', 'ask'].forEach(id => { if ($(id).open) $(id).close('no'); }); }
 function drawSide() {
   const mine = myPages(); if (!mine.length) return;
   if (!mine.some(i => i[0] === page)) { page = mine[0][0]; if (mine[0][2]) opened.add(mine[0][2]); }
   const svg = (d, c) => `<svg viewBox="0 0 24 24" aria-hidden="true" class="${c || ''}"><path d="${d}"/></svg>`;
   const link = (k, text, icon) => `<button data-page-to="${k}" ${k === page ? 'aria-current="page"' : ''}>${icon || ''}${text}</button>`;
   const on = document.activeElement, back = $('side').contains(on) && (on.dataset.pageTo ? `[data-page-to="${on.dataset.pageTo}"]` : `[data-group="${on.dataset.group}"]`);
-  put('side', MENU.map(m => {
+  put('side', (Array.isArray(me.branches) ? `<p class="soft where">Chi nhánh: ${me.branches.map(b => esc(branchName(b))).filter(Boolean).join(', ') || 'chưa được giao'}</p>` : '') + MENU.map(m => {
     if (!m.items) return can(m.need) ? link(m.key, m.name, svg(m.icon)) : '';
     const items = m.items.filter(i => can(i[2])), open = opened.has(m.group);
     return items.length ? `<button class="grp" data-act="group" data-group="${m.group}" aria-expanded="${open}">${svg(m.icon)}${m.name}${svg('M9 6l6 6-6 6', 'chev')}</button><div class="sub ${open ? '' : 'shut'}">${items.map(i => link(i[0], i[1])).join('')}</div>` : '';
@@ -988,11 +1046,12 @@ async function staff() {
   const old = (path, ok, fixed) => api('GET', path).then(d => { if (mine === token) { ok(d); fixedLists = false; } }, e => { if (mine !== token) return; if (e.status === 404 || e.status === 405) { ok(fixed); fixedLists = true; } else staffErr = e.message; });
   await Promise.all([
     get('/spaces', d => allSpaces = d),
-    need('branches', 'spaces') && get('/branches', fillBranches),
+    need('branches', 'spaces', 'users') && get('/branches', fillBranches),
     need('spaces', 'services') && api('GET', '/services').then(d => { if (mine === token) { fillServices(d); fixedServices = false; } }, e => { if (e.status === 404) fixedServices = true; else staffErr = staffErr || e.message; }),
-    need('overview') && get('/reports/occupancy', d => report = d),
+    need('maintenance', 'spaces', 'calendar') && api('GET', '/maintenances').then(d => { if (mine === token) { maints = d; fixedMaint = false; } }, e => { if (e.status === 404) { maints = []; fixedMaint = true; } else staffErr = staffErr || e.message; }), // ban Spring Boot chi co nut bat tat
+    need('overview') && ovRange().ok && (q => get('/reports/occupancy?' + q, d => { if (q === ovQuery()) report = d; }))(ovQuery()),
     need('overview', 'payments') && can('payment:all') && get('/payments', d => pays = d),
-    need('overview', 'calendar', 'orders') && can('booking:all') && api('GET', '/users/directory').then(d => { if (mine === token) people = Object.fromEntries(d.map(u => [u.id, u])); }, () => { }), // thieu ten khach thi van xem duoc don
+    need('overview', 'calendar', 'orders', 'maintenance') && can('booking:all') && api('GET', '/users/directory').then(d => { if (mine === token) people = Object.fromEntries(d.map(u => [u.id, u])); }, () => { }), // thieu ten khach thi van xem duoc don
     need('users') && get('/users', d => accounts = d),
     need('users', 'roles') && old('/users/roles', d => roles = d, FIXED_ROLES),
     need('members') && api('GET', '/users/members').catch(e => e.status === 404 || e.status === 405 ? api('GET', '/users') : Promise.reject(e)).then(d => { if (mine === token) members = d.filter(u => u.role === 'MEMBER'); }, e => { staffErr = e.message; }),
@@ -1009,38 +1068,66 @@ function drawDetail() {
   const o = orders.find(x => x.id === detail);
   put('orderBox', o ? orderRow(o, true) : '<p>Đơn này không còn trong danh sách.</p>'); tick();
 }
+// Bo loc cua Tong quan: ap dung cho so lieu, bieu do va bang cong suat
+const plusDay = (d, n) => new Date(Date.parse(d + 'T00:00Z') + n * DAY).toISOString().slice(0, 10);
+function ovRange() {
+  const k = $('vPeriod').value, t = isoDay(now());
+  const [from, to] = k === 'custom' ? [$('vFrom').value, $('vTo').value] : k === 'today' ? [t, t] : k === 'month' ? [t.slice(0, 8) + '01', t] : k === 'next' ? [t, plusDay(t, 6)] : [plusDay(t, 1 - k), t];
+  const n = from && to ? Math.round((Date.parse(to) - Date.parse(from)) / DAY) + 1 : 0;
+  return { from, to, n, ok: n >= 1 && n <= 366 };
+}
+const ovQuery = () => { const v = ovRange(); return qs({ from: v.from + 'T00:00:00+07:00', to: plusDay(v.to, 1) + 'T00:00:00+07:00' }); };
+let ovLast = null;
+['vPeriod', 'vFrom', 'vTo'].forEach(id => $(id).addEventListener('change', () => {
+  const own = $('vPeriod').value === 'custom';
+  if (id === 'vPeriod' && own && ovLast) { $('vFrom').value = ovLast.from; $('vTo').value = ovLast.to; }
+  ['vFrom', 'vTo'].forEach(x => $(x).parentNode.hidden = !own);
+  if (ovRange().ok) staff(); else drawAdmin();
+}));
 const DRAW = {
   overview() {
-    const today = isoDay(now()), days = Array.from({ length: 7 }, (_, i) => isoDay(now() - (6 - i) * DAY));
-    const recent = orders.filter(o => days.includes(isoDay(o.createdAt))), dead = recent.filter(o => ['CANCELLED', 'REFUNDED'].includes(o.status)).length;
-    const cols = days.map(d => { const l = pays.filter(p => p.paidAt && isoDay(p.paidAt) === d && net(p) > 0); return { d, n: l.length, v: l.reduce((s, p) => s + net(p), 0) }; });
+    const today = isoDay(now()), v = ovRange(), b = $('vBranch').value, name = (branches.find(x => x.id === b) || {}).name;
+    if (!v.ok) { put('ovNote', '<p class="msg">Chọn ngày bắt đầu không sau ngày kết thúc, tối đa 366 ngày.</p>'); return; }
+    ovLast = v;
+    const inside = x => x && isoDay(x) >= v.from && isoDay(x) <= v.to;
+    const mine = myOrders().filter(o => !b || (o.branchId || room(o).branchId) === b), rows = report.filter(x => !b || x.branchName === name);
+    const paid = pays.filter(p => inside(p.paidAt) && net(p) > 0 && (!b || (p.branchId || room(orders.find(o => o.id === p.bookingId) || {}).branchId) === b));
+    const recent = mine.filter(o => inside(o.createdAt)), dead = recent.filter(o => ['CANCELLED', 'REFUNDED'].includes(o.status)).length;
+    // toi 14 ngay: moi cot mot ngay, toi 92 ngay: mot tuan, dai hon: mot thang
+    const cols = [];
+    for (let i = 0; i < v.n; i++) {
+      const d = plusDay(v.from, i), last = cols[cols.length - 1];
+      if (last && (v.n > 92 ? d.slice(0, 7) === last.d.slice(0, 7) : v.n > 14 && i % 7)) last.e = d; else cols.push({ d, e: d, n: 0, v: 0 });
+    }
+    paid.forEach(p => { const d = isoDay(p.paidAt), c = cols.find(c => d >= c.d && d <= c.e); c.n++; c.v += net(p); });
+    const day = d => d.slice(8) + '-' + d.slice(5, 7), tag = c => v.n > 92 ? 'T' + +c.d.slice(5, 7) : c.d === c.e ? (c.d === today ? 'Hôm nay' : day(c.d)) : 'Từ ' + day(c.d), full = c => c.d === c.e ? day(c.d) : `${day(c.d)} đến ${day(c.e)}`, grid = `style="grid-template-columns:repeat(${cols.length},minmax(0,1fr))"`;
     const sum = cols.reduce((s, c) => s + c.v, 0), max = Math.max(...cols.map(c => c.v), 1);
-    const hours = report.reduce((s, r) => s + r.bookedHours, 0), cap = allSpaces.length * 105, pc = x => (Math.round(x * 10) / 10).toLocaleString('vi-VN') + '%';
-    const samples = orders.filter(o => o.bookingCode.startsWith('MAU-')).length;
+    const hours = rows.reduce((s, r) => s + r.bookedHours, 0), cap = rows.reduce((s, r) => s + (r.capacityHours || 0), 0) || myRooms().filter(s => !b || s.branchId === b).length * 15 * v.n, pc = x => (Math.round(x * 10) / 10).toLocaleString('vi-VN') + '%';
+    const samples = myOrders().filter(o => o.bookingCode.startsWith('MAU-')).length;
     const seeAll = can('booking:all');
-    put('ovNote', staffErr ? `<p class="msg">${esc(staffErr)} Số liệu dưới đây có thể chưa đủ.</p>` : samples ? `<p class="sample">Số liệu đang gồm ${samples} đơn mẫu, mã bắt đầu bằng MAU.</p>`
-      : demo && seeAll && !orders.length ? '<div class="empty" style="padding-top:0"><b>Chưa có đơn nào</b>Nạp đơn mẫu để xem các trang quản trị khi có dữ liệu.<br><button class="btn" data-act="sample">Nạp đơn mẫu</button></div>' : '');
+    put('ovNote', staffErr ? `<p class="msg">${esc(staffErr)} Số liệu dưới đây có thể chưa đủ.</p>` : samples ? `<p class="sample">Hệ thống đang có ${samples} đơn mẫu (mã bắt đầu bằng MAU), được tính cả vào số liệu.${orders.length >= 200 || pays.length >= 200 ? ' Chỉ tính 200 đơn và 200 giao dịch mới nhất.' : ''}</p>` : orders.length >= 200 || pays.length >= 200 ? '<p class="soft">Chỉ tính 200 đơn và 200 giao dịch mới nhất.</p>'
+      : demo && seeAll && !myOrders().length ? '<div class="empty" style="padding-top:0"><b>Chưa có đơn nào</b>Nạp đơn mẫu để xem các trang quản trị khi có dữ liệu.<br><button class="btn" data-act="sample">Nạp đơn mẫu</button></div>' : '');
     const seeOrders = can('booking:all'), seeMoney = can('payment:all');
     $('ovChart').parentNode.hidden = !seeMoney; $('ovNext').closest('section').hidden = !seeOrders;
-    put('ovKpi', [seeMoney && [vnd(sum), 'Doanh thu 7 ngày qua, đã trừ hoàn tiền'], seeOrders && [recent.length, 'Đơn tạo trong 7 ngày qua'], [cap ? pc(100 * hours / cap) : '0%', 'Lấp đầy 7 ngày tới'], seeOrders && [recent.length ? pc(100 * dead / recent.length) : '0%', `Tỷ lệ hủy, ${dead} trên ${recent.length} đơn`]]
+    put('ovKpi', [seeMoney && [vnd(sum), 'Doanh thu, đã trừ hoàn tiền'], seeOrders && [recent.length, 'Đơn được tạo'], [cap ? pc(100 * hours / cap) : '0%', 'Lấp đầy'], seeOrders && [recent.length ? pc(100 * dead / recent.length) : '0%', `Tỷ lệ hủy, ${dead} trên ${recent.length} đơn`]]
       .filter(Boolean).map(([v, l]) => `<div><b>${v}</b><span class="soft">${l}</span></div>`).join(''));
     const short = v => !v ? '0' : v >= 1e6 ? (Math.round(v / 1e4) / 100).toLocaleString('vi-VN') + ' tr' : Math.round(v / 1e3) + ' k';
-    put('ovChart', `<div class="cols">${cols.map(c => `<div class="col" tabindex="0" role="img" aria-label="${shortDay(c.d)}: ${vnd(c.v)}, ${c.n} giao dịch"><span>${short(c.v)}</span><i style="height:${c.v ? Math.max(3, c.v / max * 180) : 0}px"></i><span class="tip"><b>${vnd(c.v)}</b>${shortDay(c.d)}, ${c.n} giao dịch</span></div>`).join('')}</div><div class="xax">${cols.map(c => `<span>${c.d === today ? 'Hôm nay' : shortDay(c.d)}</span>`).join('')}</div>`);
-    const next = orders.filter(o => o.status === 'CONFIRMED').sort((a, b) => new Date(a.startTime) - new Date(b.startTime)).slice(0, 6);
+    put('ovChart', `<div class="cols" ${grid}>${cols.map(c => `<div class="col" tabindex="0" role="img" aria-label="${full(c)}: ${vnd(c.v)}, ${c.n} giao dịch"><span>${short(c.v)}</span><i style="height:${c.v ? Math.max(3, c.v / max * 180) : 0}px"></i><span class="tip"><b>${vnd(c.v)}</b>${full(c)}, ${c.n} giao dịch</span></div>`).join('')}</div><div class="xax" ${grid}>${cols.map(c => `<span>${tag(c)}</span>`).join('')}</div>`);
+    const next = mine.filter(o => o.status === 'CONFIRMED').sort((a, b) => new Date(a.startTime) - new Date(b.startTime)).slice(0, 6);
     put('ovNext', next.length ? '<tr><th>Khách</th><th>Phòng</th><th>Giờ bắt đầu</th></tr>' + next.map(o => `<tr><td><button class="link" data-act="detail" data-id="${o.id}">${esc(who(o))}</button></td><td>${esc(room(o).code)}</td><td class="num">${time(o.startTime)}, ${isoDay(o.startTime) === today ? 'hôm nay' : shortDay(o.startTime)}</td></tr>`).join('') : none(3, 'Không có đơn nào đang chờ check-in.'));
-    put('report', '<tr><th>Chi nhánh</th><th>Loại</th><th>Lấp đầy</th><th>Số đơn</th><th>Doanh thu</th></tr>' + report.map(r => `<tr class="num"><td>${esc(r.branchName)}</td><td>${TYPES[r.spaceType]}</td><td>${String(r.occupancyRate).replace('.', ',')}%<span class="meter"><i style="width:${Math.min(100, r.occupancyRate)}%"></i></span></td><td>${r.bookings}</td><td>${vnd(r.revenue)}</td></tr>`).join(''));
+    put('report', '<tr><th>Chi nhánh</th><th>Loại</th><th>Lấp đầy</th><th>Số đơn</th><th>Doanh thu</th></tr>' + rows.map(r => `<tr class="num"><td>${esc(r.branchName)}</td><td>${TYPES[r.spaceType]}</td><td>${String(r.occupancyRate).replace('.', ',')}%<span class="meter"><i style="width:${Math.min(100, r.occupancyRate)}%"></i></span></td><td>${r.bookings}</td><td>${vnd(r.revenue)}</td></tr>`).join(''));
   },
   calendar() {
     const d = $('cDay').value; if (!d) return;
     const t0 = new Date(at(d, 0)).getTime(), slot = t => Math.max(0, Math.min(SLOTS, (new Date(t).getTime() - t0) / (HOUR / 2)));
-    const list = allSpaces.filter(s => !$('cBranch').value || s.branchId === $('cBranch').value);
+    const list = myRooms().filter(s => !$('cBranch').value || s.branchId === $('cBranch').value);
     const show = orders.filter(o => [...ACTIVE, 'COMPLETED'].includes(o.status) && slot(o.endTime) > slot(o.startTime));
     put('opsGrid', `<div class="line"><div class="corner">Phòng</div><div class="hours num">${Array.from({ length: 15 }, (_, h) => `<span>${OPEN + h}:00</span>`).join('')}</div></div>` + (list.map(s => `<div class="line"><div class="room" style="cursor:default"><b>${esc(s.name)}</b><small>${esc(s.code)}, ${s.status === 'ACTIVE' ? esc(s.city) : SPACE_ST[s.status].toLowerCase()}</small></div>
-      <div class="track ops">${show.filter(o => o.spaceId === s.id).map(o => { const a = slot(o.startTime), b = slot(o.endTime), tx = `${who(o)}, ${time(o.startTime)} đến ${time(o.endTime)}, ${STATUS[o.status]}`; return `<button class="block ops ${o.status}" data-act="detail" data-id="${o.id}" title="${esc(tx)}" aria-label="${esc(tx)}" style="left:calc(${a}/${SLOTS}*100% + 1px);width:calc(${b - a}/${SLOTS}*100% - 2px)">${esc(who(o))}<br><span class="num">${time(o.startTime)} - ${time(o.endTime)}</span></button>`; }).join('')}</div></div>`).join('') || '<div class="empty">Chi nhánh này chưa có phòng.</div>'));
+      <div class="track ops">${maints.filter(m => m.spaceId === s.id && m.status !== 'CANCELLED' && slot(m.endTime) > slot(m.startTime)).map(m => { const a = slot(m.startTime), b = slot(m.endTime), tx = 'Bảo trì: ' + m.reason; return `<button class="block ops MAINT" data-act="maintpage" title="${esc(tx)}" aria-label="${esc(tx)}" style="left:calc(${a}/${SLOTS}*100% + 1px);width:calc(${b - a}/${SLOTS}*100% - 2px)">Bảo trì<br>${esc(m.reason)}</button>`; }).join('')}${show.filter(o => o.spaceId === s.id).map(o => { const a = slot(o.startTime), b = slot(o.endTime), tx = `${who(o)}, ${time(o.startTime)} đến ${time(o.endTime)}, ${STATUS[o.status]}`; return `<button class="block ops ${o.status}" data-act="detail" data-id="${o.id}" title="${esc(tx)}" aria-label="${esc(tx)}" style="left:calc(${a}/${SLOTS}*100% + 1px);width:calc(${b - a}/${SLOTS}*100% - 2px)">${esc(who(o))}<br><span class="num">${time(o.startTime)} - ${time(o.endTime)}</span></button>`; }).join('')}</div></div>`).join('') || '<div class="empty">Chi nhánh này chưa có phòng.</div>'));
   },
   orders() {
     const q = $('oText').value.trim().toLowerCase(), s = $('oStatus').value, b = $('oBranch').value, d = $('oDay').value;
-    const list = orders.filter(o => (!s || o.status === s) && (!b || room(o).branchId === b) && (!d || isoDay(o.startTime) === d) && (!q || [o.bookingCode, who(o), (people[o.userId] || {}).email, room(o).code, room(o).name].join(' ').toLowerCase().includes(q)));
+    const list = myOrders().filter(o => (!s || o.status === s) && (!b || room(o).branchId === b) && (!d || isoDay(o.startTime) === d) && (!q || [o.bookingCode, who(o), (people[o.userId] || {}).email, room(o).code, room(o).name].join(' ').toLowerCase().includes(q)));
     put('oCount', `${list.length} đơn${orders.length >= 200 ? ', chỉ tính 200 đơn mới nhất' : ''}`);
     put('aOrders', '<tr><th>Mã đơn</th><th>Khách</th><th>Phòng</th><th>Thời gian</th><th>Trạng thái</th><th>Số tiền</th></tr>' + (list.map(o => `<tr class="num"><td><button class="link" data-act="detail" data-id="${o.id}">${esc(o.bookingCode)}</button></td><td>${esc(who(o))}</td><td>${esc(room(o).code)}<br><small>${esc(room(o).city)}</small></td><td>${shortDay(o.startTime)}, ${time(o.startTime)} - ${time(o.endTime)}</td><td>${st(o.status, STATUS[o.status] || o.status)}</td><td>${vnd(o.totalAmount)}</td></tr>`).join('') || none(6, 'Không có đơn nào khớp bộ lọc.')));
   },
@@ -1053,23 +1140,37 @@ const DRAW = {
   },
   spaces() {
     const q = $('sText').value.trim().toLowerCase(), b = $('sBranch').value;
-    const list = allSpaces.filter(s => (!b || s.branchId === b) && (!q || (s.code + ' ' + s.name).toLowerCase().includes(q)));
-    put('manage', '<tr><th>Mã</th><th>Tên</th><th>Chi nhánh</th><th>Loại</th><th>Sức chứa</th><th>Giá mỗi giờ</th><th>Trạng thái</th><th></th></tr>' + (list.map(s => `<tr class="num"><td>${esc(s.code)}</td><td>${esc(s.name)}</td><td>${esc(s.city)}</td><td>${TYPES[s.spaceType]}</td><td>${s.capacity}</td><td>${vnd(s.hourlyRate)}</td><td>${st({ ACTIVE: 'CONFIRMED', MAINTENANCE: 'PENDING_HOLD' }[s.status] || '', SPACE_ST[s.status])}</td><td><button class="btn small" data-act="editspace" data-id="${s.id}">Sửa</button><button class="btn small" data-act="space" data-id="${s.id}" data-to="${s.status === 'ACTIVE' ? 'MAINTENANCE' : 'ACTIVE'}">${s.status === 'ACTIVE' ? 'Bảo trì' : 'Mở lại'}</button></td></tr>`).join('') || none(8, 'Không có không gian nào khớp bộ lọc.')));
+    const list = myRooms().filter(s => (!b || s.branchId === b) && (!q || (s.code + ' ' + s.name).toLowerCase().includes(q)));
+    put('manage', '<tr><th>Mã</th><th>Tên</th><th>Chi nhánh</th><th>Loại</th><th>Sức chứa</th><th>Giá mỗi giờ</th><th>Trạng thái</th><th></th></tr>' + (list.map(s => `<tr class="num"><td>${esc(s.code)}</td><td>${esc(s.name)}</td><td>${esc(s.city)}</td><td>${TYPES[s.spaceType]}</td><td>${s.capacity}</td><td>${vnd(s.hourlyRate)}</td><td>${fixing(s) ? st('PENDING_HOLD', 'Bảo trì tới ' + when(fixing(s).endTime)) : st({ ACTIVE: 'CONFIRMED', MAINTENANCE: 'PENDING_HOLD' }[s.status] || '', SPACE_ST[s.status])}</td><td><button class="btn small" data-act="editspace" data-id="${s.id}">Sửa</button>${s.status === 'ACTIVE' && !fixedMaint ? `<button class="btn small" data-act="newmaint" data-id="${s.id}">Bảo trì</button>` : `<button class="btn small" data-act="space" data-id="${s.id}" data-to="${s.status === 'ACTIVE' ? 'MAINTENANCE' : 'ACTIVE'}">${s.status === 'ACTIVE' ? 'Bảo trì' : 'Mở lại'}</button>`}</td></tr>`).join('') || none(8, 'Không có không gian nào khớp bộ lọc.')));
+  },
+  maintenance() {
+    $('newMaint').hidden = fixedMaint;
+    const v = $('bRoom').value, s = $('bStatus').value;
+    put('bRoom', '<option value="">Tất cả</option>' + myRooms().map(x => `<option value="${x.id}">${esc(x.code)}</option>`).join('')); $('bRoom').value = v;
+    const list = maints.filter(m => (!v || m.spaceId === v) && (!s || m.status === s));
+    put('maintList', '<tr><th>Phòng</th><th>Thời gian</th><th>Lý do</th><th>Đơn bị hủy</th><th>Người lập</th><th>Trạng thái</th><th></th></tr>' + (list.map(m => {
+      const hit = orders.filter(o => o.maintenanceId === m.id), back = hit.reduce((n, o) => n + o.refundAmount, 0), open = ['ACTIVE', 'SCHEDULED'].includes(m.status);
+      return `<tr class="num"><td>${esc((allSpaces.find(x => x.id === m.spaceId) || {}).code)}</td><td>${when(m.startTime)}<br>đến ${when(m.endTime)}</td><td>${esc(m.reason)}</td><td>${!can('booking:all') ? '' : hit.length ? hit.map(o => `<button class="link" data-act="detail" data-id="${o.id}">${esc(o.bookingCode)}</button>`).join('<br>') + `<br><small>Hoàn ${vnd(back)}</small>` : 'Không có'}</td><td>${esc(m.createdBy)}</td><td>${st({ ACTIVE: 'PENDING_HOLD', SCHEDULED: 'CONFIRMED' }[m.status] || '', { ACTIVE: 'Đang bảo trì', SCHEDULED: 'Sắp tới', DONE: 'Đã xong', CANCELLED: 'Đã hủy' }[m.status])}</td><td class="acts-cell">${open ? `<button class="btn small" data-act="closemaint" data-id="${m.id}">${m.status === 'ACTIVE' ? 'Kết thúc sớm' : 'Hủy phiếu'}</button>` : ''}</td></tr>`;
+    }).join('') || none(7, staffErr ? esc(staffErr) : fixedMaint ? 'Bản đang chạy chưa có phiếu bảo trì.' : 'Chưa có phiếu bảo trì nào.')));
   },
   services() {
-    $('newService').hidden = fixedServices;
+    const shared = Array.isArray(me.branches); $('newService').hidden = fixedServices || shared; $('svcNote').hidden = !shared;
     put('serviceList', '<tr><th>Dịch vụ</th><th>Giá</th><th>Không gian áp dụng</th><th>Trạng thái</th><th></th></tr>' + (services.map(x => {
       const at = allSpaces.filter(s => s.amenities.includes(x.code));
-      return `<tr class="num"><td>${esc(x.name)}</td><td>${svcPrice(x)}</td><td>${at.map(s => esc(s.code)).join(', ') || '<span class="soft">Chưa gắn phòng nào</span>'}</td><td>${x.status === 'ACTIVE' ? st('CONFIRMED', 'Đang cung cấp') : st('', 'Tạm ngừng')}</td><td class="acts-cell">${fixedServices ? '' : `<button class="btn small" data-act="editservice" data-code="${esc(x.code)}">Sửa</button><button class="btn small warn" data-act="delservice" data-code="${esc(x.code)}" data-name="${esc(x.name)}">Xóa</button>`}</td></tr>`;
+      return `<tr class="num"><td>${esc(x.name)}</td><td>${svcPrice(x)}</td><td>${at.map(s => esc(s.code)).join(', ') || '<span class="soft">Chưa gắn phòng nào</span>'}</td><td>${x.status === 'ACTIVE' ? st('CONFIRMED', 'Đang cung cấp') : st('', 'Tạm ngừng')}</td><td class="acts-cell">${fixedServices || shared ? '' : `<button class="btn small" data-act="editservice" data-code="${esc(x.code)}">Sửa</button><button class="btn small warn" data-act="delservice" data-code="${esc(x.code)}" data-name="${esc(x.name)}">Xóa</button>`}</td></tr>`;
     }).join('') || none(5, 'Chưa có dịch vụ nào.')));
   },
   branches() {
     $('newBranch').hidden = !can('branch:manage');
-    put('branchList', '<tr><th>Tên</th><th>Thành phố</th><th>Địa chỉ</th><th>Giờ mở cửa</th><th>Số không gian</th></tr>' + branches.map(b => `<tr class="num"><td>${esc(b.name)}</td><td>${esc(b.city)}</td><td>${esc(b.address)}</td><td>${esc(String(b.openTime || '07:00').slice(0, 5))} - ${esc(String(b.closeTime || '22:00').slice(0, 5))}</td><td>${allSpaces.filter(s => s.branchId === b.id).length}</td></tr>`).join(''));
+    put('branchList', '<tr><th>Tên</th><th>Thành phố</th><th>Địa chỉ</th><th>Giờ mở cửa</th><th>Số không gian</th></tr>' + branches.filter(b => inScope(b.id)).map(b => `<tr class="num"><td>${esc(b.name)}</td><td>${esc(b.city)}</td><td>${esc(b.address)}</td><td>${esc(String(b.openTime || '07:00').slice(0, 5))} - ${esc(String(b.closeTime || '22:00').slice(0, 5))}</td><td>${allSpaces.filter(s => s.branchId === b.id).length}</td></tr>`).join(''));
   },
   users() {
-    const q = $('uText').value.trim().toLowerCase(), list = accounts.filter(u => (u.fullName + ' ' + u.email).toLowerCase().includes(q));
-    put('users', '<tr><th>Họ tên</th><th>Email</th><th>Vai trò</th></tr>' + (list.map(u => `<tr><td>${esc(u.fullName)}</td><td>${esc(u.email)}</td><td>${u.id === me.id ? esc(roleName(u)) + ' (bạn)' : `<select class="role" data-id="${u.id}" data-was="${esc(u.role)}" aria-label="Vai trò của ${esc(u.email)}">${roles.map(x => `<option value="${esc(x.code)}"${x.code === u.role ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>`}</td></tr>`).join('') || none(3, 'Không tìm thấy tài khoản.')));
+    $('newUser').hidden = fixedLists;
+    const q = $('uText').value.trim().toLowerCase(), k = $('uRole').value;
+    put('uRole', '<option value="">Tất cả</option>' + roles.map(x => `<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('')); $('uRole').value = roles.some(x => x.code === k) ? k : '';
+    const list = accounts.filter(u => (!$('uRole').value || u.role === k) && (u.fullName + ' ' + u.email).toLowerCase().includes(q));
+    const area = u => u.role === 'MEMBER' ? '<span class="soft">Dữ liệu của mình</span>' : !Array.isArray(u.branches) ? 'Toàn hệ thống' : u.branches.map(b => esc(branchName(b))).filter(Boolean).join(', ') || '<span class="soft">Chưa giao chi nhánh</span>';
+    put('users', '<tr><th>Họ tên</th><th>Email</th><th>Vai trò</th><th>Phạm vi dữ liệu</th><th>Trạng thái</th><th></th></tr>' + (list.map(u => `<tr><td>${esc(u.fullName)}${u.id === me.id ? ' (bạn)' : ''}</td><td>${esc(u.email)}</td><td>${esc(roleName(u))}</td><td>${area(u)}</td><td>${u.status === 'LOCKED' ? st('CANCELLED', 'Đã khóa') : st('CONFIRMED', 'Hoạt động')}</td><td class="acts-cell"><button class="btn small" data-act="edituser" data-id="${u.id}">Sửa</button></td></tr>`).join('') || none(6, staffErr ? esc(staffErr) : 'Không tìm thấy tài khoản.')));
   },
   members() {
     const q = $('mText').value.trim().toLowerCase(), k = $('mTier').value;
@@ -1083,13 +1184,44 @@ const DRAW = {
   },
   roles() {
     $('newRole').hidden = fixedLists;
-    put('roles', '<tr><th>Vai trò</th><th>Quyền thêm</th><th>Số tài khoản</th><th></th></tr>' + roles.map(x => {
+    put('roles', '<tr><th>Vai trò</th><th>Phạm vi</th><th>Quyền thêm</th><th>Số tài khoản</th><th></th></tr>' + roles.map(x => {
       const extra = x.permissions.filter(p => PERMS[p]);
-      return `<tr class="num"><td style="white-space:nowrap">${esc(x.name)}</td><td>${extra.length === Object.keys(PERMS).length ? 'Toàn bộ' : extra.map(p => PERMS[p]).join('<br>') || '<span class="soft">Không có</span>'}</td><td>${x.users ?? ''}</td><td class="acts-cell">${x.locked ? '<span class="soft">Vai trò gốc</span>' : x.code === me.role ? '<span class="soft">Vai trò của bạn</span>' : fixedLists ? '' : `<button class="btn small" data-act="editrole" data-code="${esc(x.code)}">Sửa</button><button class="btn small warn" data-act="delrole" data-code="${esc(x.code)}" data-name="${esc(x.name)}">Xóa</button>`}</td></tr>`;
+      return `<tr class="num"><td style="white-space:nowrap">${esc(x.name)}</td><td>${{ ALL: 'Toàn hệ thống', BRANCH: 'Chi nhánh được giao' }[x.scope] || '<span class="soft">Dữ liệu của mình</span>'}</td><td>${extra.length === Object.keys(PERMS).length ? 'Toàn bộ' : extra.map(p => PERMS[p]).join('<br>') || '<span class="soft">Không có</span>'}</td><td>${x.users ?? ''}</td><td class="acts-cell">${x.locked ? '<span class="soft">Vai trò gốc</span>' : x.code === me.role ? '<span class="soft">Vai trò của bạn</span>' : fixedLists ? '' : `<button class="btn small" data-act="editrole" data-code="${esc(x.code)}">Sửa</button><button class="btn small warn" data-act="delrole" data-code="${esc(x.code)}" data-name="${esc(x.name)}">Xóa</button>`}</td></tr>`;
     }).join(''));
   },
 };
 const perk = x => !x ? '' : [x.discountPct ? `Giảm ${x.discountPct}%` : '', x.noPeak ? 'miễn phụ thu cao điểm' : ''].filter(Boolean).join(', ') || '<span class="soft">Không có</span>';
+const when = x => `${time(x)}, ${shortDay(x)}`;
+const fixing = s => maints.find(m => m.spaceId === s.id && m.status === 'ACTIVE');
+// Phieu bao tri: xem truoc nhung don se bi huy roi moi cho lap
+const localTime = x => new Date(x + 7 * HOUR).toISOString().slice(0, 16), maintRange = f => f.start.value && f.end.value && { spaceId: f.spaceId.value, startTime: f.start.value + ':00+07:00', endTime: f.end.value + ':00+07:00' };
+let maintSeq = 0;
+function openMaint(id) {
+  const f = $('maintForm').elements; $('maintForm').reset(); $('maintForm').querySelector('.msg').hidden = true;
+  f.spaceId.innerHTML = myRooms().filter(s => s.status === 'ACTIVE').map(s => `<option value="${s.id}">${esc(s.code)}, ${esc(s.name)}</option>`).join('');
+  if (id) f.spaceId.value = id;
+  const t0 = Math.floor(now() / (HOUR / 2)) * (HOUR / 2); f.start.value = localTime(t0); f.end.value = localTime(t0 + 2 * HOUR);
+  $('maintDlg').showModal(); previewMaint();
+}
+async function previewMaint() {
+  const seq = ++maintSeq, q = maintRange($('maintForm').elements), box = $('maintHit'), b = $('maintSave');
+  const say = (html, bad, ok, text) => { box.innerHTML = html; box.classList.toggle('bad', !!bad); b.disabled = !ok; b.textContent = text || 'Lập phiếu'; };
+  if (!q || q.endTime <= q.startTime) return say('Chọn giờ kết thúc sau giờ bắt đầu.', false, false);
+  say('Đang kiểm tra các đơn trùng giờ', false, false);
+  try {
+    const l = await api('GET', '/bookings/impact?' + qs(q)); if (seq !== maintSeq) return;
+    if (l.some(o => o.status === 'CHECKED_IN')) return say(`Khách đang sử dụng phòng tới ${when(l.find(o => o.status === 'CHECKED_IN').endTime)}. Chọn giờ bắt đầu sau đó.`, true, false);
+    if (!l.length) return say('Không có đơn nào trùng giờ.', false, true);
+    const back = l.filter(o => o.status === 'CONFIRMED').reduce((n, o) => n + o.totalAmount, 0);
+    say(`<b>${l.length} đơn sẽ bị hủy${back ? `, hoàn cho khách ${vnd(back)}` : ''}</b><ul class="num">${l.map(o => `<li>${esc(o.bookingCode)}${people[o.userId] ? ', ' + esc(who(o)) : ''}: ${when(o.startTime)}, ${o.status === 'CONFIRMED' ? vnd(o.totalAmount) : 'chưa thanh toán'}</li>`).join('')}</ul>`, true, true, `Lập phiếu và hủy ${l.length} đơn`);
+  } catch (e) { if (seq === maintSeq) say('Chưa kiểm tra được đơn trùng giờ: ' + esc(e.message), true, false); }
+}
+$('maintForm').addEventListener('change', e => { if (e.target.name !== 'reason') previewMaint(); });
+$('maintForm').onsubmit = async e => {
+  e.preventDefault(); const f = e.target.elements, m = e.target.querySelector('.msg'); $('maintSave').disabled = true; m.hidden = true;
+  try { await api('POST', '/maintenances', { ...maintRange(f), reason: f.reason.value }); $('maintDlg').close(); toast('Đã lập phiếu bảo trì'); page = 'maintenance'; opened.add('place'); go('admin'); await refresh(true); loadAvail(); }
+  catch (err) { m.textContent = err.message; m.hidden = false; previewMaint(); }
+};
 let serviceNow = null;
 function openService(x) {
   const f = $('serviceForm').elements; serviceNow = x || null; $('serviceForm').reset(); $('serviceForm').querySelector('.msg').hidden = true;
@@ -1115,9 +1247,32 @@ function openRole(x) {
   roleNow = x || null; $('roleForm').reset(); $('roleForm').querySelector('.msg').hidden = true;
   $('roleTitle').textContent = x ? 'Sửa vai trò ' + x.name : 'Thêm vai trò';
   $('rolePerms').innerHTML = PERM_GROUPS.map(([g, list]) => `<fieldset><legend>${g}</legend>${Object.entries(list).map(([k, v]) => `<label class="tick"><input type="checkbox" value="${k}" ${x && x.permissions.includes(k) ? 'checked' : ''} ${can(k) ? '' : 'disabled'}>${v}</label>`).join('')}</fieldset>`).join('');
-  if (x) $('roleForm').elements.name.value = x.name;
-  $('roleDlg').showModal();
+  if (x) { $('roleForm').elements.name.value = x.name; $('roleForm').elements.scope.value = x.scope; }
+  tryScope(); $('roleDlg').showModal();
 }
+// Quyen tren du lieu chung khong di cung pham vi chi nhanh
+const SHARED = ['branch:manage', 'member:manage', 'user:manage', 'role:manage'];
+function tryScope() {
+  const all = $('roleForm').elements.scope.value === 'ALL';
+  SHARED.forEach(k => { const i = $('rolePerms').querySelector(`[value="${k}"]`); if (!all) i.checked = false; i.disabled = !all || !can(k); });
+  $('scopeNote').textContent = all ? 'Người giữ vai trò này thấy dữ liệu của mọi chi nhánh.' : 'Chọn chi nhánh cụ thể khi gán vai trò cho tài khoản. Các quyền trên dữ liệu dùng chung bị tắt.';
+}
+$('roleForm').elements.scope.addEventListener('change', tryScope);
+// Form tai khoan: chi gui nhung truong da doi
+let userNow = null;
+function openUser(x) {
+  const f = $('userForm').elements, self = x && x.id === me.id; userNow = x || null; $('userForm').reset(); $('userForm').querySelector('.msg').hidden = true;
+  $('userTitle').textContent = x ? 'Sửa tài khoản' : 'Thêm tài khoản'; $('pwLabel').textContent = x ? 'Mật khẩu mới, để trống nếu giữ nguyên' : 'Mật khẩu, ít nhất 6 ký tự'; f.password.required = !x;
+  f.role.innerHTML = roles.map(r => `<option value="${esc(r.code)}">${esc(r.name)}</option>`).join('');
+  $('userBranches').querySelector('div').innerHTML = branches.map(b => `<label class="tick"><input type="checkbox" value="${b.id}" ${x && (x.branches || []).includes(b.id) ? 'checked' : ''}>${esc(b.name)}</label>`).join('');
+  if (x) ['fullName', 'email', 'role'].forEach(k => f[k].value = x[k]);
+  f.status.value = x && x.status || 'ACTIVE'; $('userStatus').hidden = !x || fixedLists; f.role.disabled = f.status.disabled = self;
+  ['fullName', 'email', 'password'].forEach(k => f[k].disabled = fixedLists); // ban Spring Boot chi doi duoc vai tro
+  tryRole(); $('userDlg').showModal();
+}
+const byBranch = () => (roles.find(r => r.code === $('userForm').elements.role.value) || {}).scope === 'BRANCH';
+function tryRole() { $('userBranches').hidden = !byBranch(); }
+$('userForm').elements.role.addEventListener('change', tryRole);
 function saveForm(form, dlg, send) {
   $(form).onsubmit = async e => {
     e.preventDefault(); const b = e.target.querySelector('.main'), m = e.target.querySelector('.msg'); b.disabled = true; m.hidden = true;
@@ -1129,7 +1284,16 @@ function saveForm(form, dlg, send) {
 const upsert = (path, x, body) => x ? api('PUT', path + '/' + x.code, body) : api('POST', path, body);
 saveForm('serviceForm', 'serviceDlg', async f => { const x = await upsert('/services', serviceNow, { name: f.name.value, price: +f.price.value, unit: f.unit.value, status: f.status.value, spaceIds: [...document.querySelectorAll('#serviceSpaces input:checked')].map(i => i.value) }); loadRooms(); return x; });
 saveForm('tierForm', 'tierDlg', f => upsert('/users/tiers', tierNow, { name: f.name.value, discountPct: +f.discountPct.value, noPeak: f.noPeak.checked }));
-saveForm('roleForm', 'roleDlg', f => upsert('/users/roles', roleNow, { name: f.name.value, permissions: [...document.querySelectorAll('#rolePerms input:checked')].map(i => i.value) }));
+saveForm('roleForm', 'roleDlg', f => upsert('/users/roles', roleNow, { name: f.name.value, scope: f.scope.value, permissions: [...document.querySelectorAll('#rolePerms input:checked')].map(i => i.value) }));
+saveForm('userForm', 'userDlg', async f => {
+  const x = userNow, was = x || {}, picked = [...$('userBranches').querySelectorAll('input:checked')].map(i => i.value).sort(), body = {};
+  ['fullName', 'email', 'role', 'status'].forEach(k => { if (!f[k].disabled && f[k].value.trim() !== (was[k] || (k === 'status' ? 'ACTIVE' : ''))) body[k] = f[k].value.trim(); });
+  if (f.password.value) body.password = f.password.value;
+  if (byBranch() && !picked.length) throw new Error('Chọn ít nhất một chi nhánh.');
+  if (byBranch() && (body.role || String(picked) !== String([...was.branches || []].sort()))) body.branchIds = picked;
+  const u = x && !Object.keys(body).length ? x : await api(x ? 'PATCH' : 'POST', '/users' + (x ? '/' + x.id : ''), body);
+  return { name: u.fullName };
+});
 document.querySelectorAll('.page .field input, .page .field select').forEach(e => e.addEventListener('input', drawAdmin));
 $('branchForm').onsubmit = async e => {
   e.preventDefault(); const f = e.target.elements, b = e.target.querySelector('.main'); b.disabled = true; $('branchMsg').hidden = true;

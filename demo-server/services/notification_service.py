@@ -12,16 +12,19 @@ from common import (MESSAGING_SCHEMA, App, Database, every, iso, now, parse_time
 
 app = App("notification-service")
 db = Database("notif_db", MESSAGING_SCHEMA + """
-CREATE TABLE IF NOT EXISTS notification_logs(seq INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, doc TEXT);
-CREATE TABLE IF NOT EXISTS reminders(booking_id TEXT PRIMARY KEY, user_id TEXT, booking_code TEXT, start_time TEXT);
+CREATE TABLE IF NOT EXISTS notification_logs(seq INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, doc TEXT,
+  branch_id TEXT);
+CREATE TABLE IF NOT EXISTS reminders(booking_id TEXT PRIMARY KEY, user_id TEXT, booking_code TEXT, start_time TEXT,
+  branch_id TEXT);
 """)
 
 
-def notify(con, event, user_id, booking_id, message, qr=None):
+def notify(con, event, user_id, booking_id, branch_id, message, qr=None):
     doc = {"id": str(uuid.uuid4()), "event": event, "bookingId": booking_id, "userId": user_id,
            "channel": "EMAIL+PUSH", "message": message, "qrPayload": qr,
            "deliveryStatus": "SENT", "sentAt": iso(now())}
-    con.execute("INSERT INTO notification_logs(user_id,doc) VALUES(?,?)", (user_id, json.dumps(doc)))
+    con.execute("INSERT INTO notification_logs(user_id,doc,branch_id) VALUES(?,?,?)",
+                (user_id, json.dumps(doc), branch_id))
 
 
 def money(n):
@@ -29,15 +32,16 @@ def money(n):
 
 
 def on_event(con, key, d):
-    bid, uid = d["bookingId"], d["userId"]
+    bid, uid, branch = d["bookingId"], d["userId"], d.get("branchId")
     if key == "booking.confirmed":
-        notify(con, key, uid, bid, "Đặt chỗ %s thành công. Dùng mã QR để check-in." % d["bookingCode"], d["qrToken"])
-        con.execute("INSERT OR REPLACE INTO reminders VALUES(?,?,?,?)", (bid, uid, d["bookingCode"], d["startTime"]))
+        notify(con, key, uid, bid, branch, "Đặt chỗ %s thành công. Dùng mã QR để check-in." % d["bookingCode"], d["qrToken"])
+        con.execute("INSERT OR REPLACE INTO reminders VALUES(?,?,?,?,?)",
+                    (bid, uid, d["bookingCode"], d["startTime"], branch))
     elif key == "booking.cancelled":
         con.execute("DELETE FROM reminders WHERE booking_id=?", (bid,))
-        notify(con, key, uid, bid, "Đơn %s đã đóng. Lý do: %s" % (d["bookingCode"], d["reason"]))
+        notify(con, key, uid, bid, branch, "Đơn %s đã đóng. Lý do: %s" % (d["bookingCode"], d["reason"]))
     elif key == "payment.refunded":
-        notify(con, key, uid, bid, "Biên lai hoàn tiền %s (mã %s)." % (money(d["refundAmount"]), d["refundRef"]))
+        notify(con, key, uid, bid, branch, "Biên lai hoàn tiền %s (mã %s)." % (money(d["refundAmount"]), d["refundRef"]))
 
 
 def send_reminders():
@@ -49,14 +53,16 @@ def send_reminders():
         for r in con.execute("SELECT * FROM reminders WHERE start_time<=?", (limit,)).fetchall():
             con.execute("DELETE FROM reminders WHERE booking_id=?", (r["booking_id"],))
             if parse_time(r["start_time"]) > now():
-                notify(con, "booking.reminder", r["user_id"], r["booking_id"],
+                notify(con, "booking.reminder", r["user_id"], r["booking_id"], r["branch_id"],
                        "Nhắc lịch: đơn %s sắp bắt đầu trong 30 phút." % r["booking_code"])
 
 
 @app.route("GET", "/api/v1/notifications", "notification:own")
 def list_notifications(req):
     if req.can("notification:all"):
-        rows = db.query("SELECT doc FROM notification_logs ORDER BY seq DESC LIMIT 50")
+        where, args = req.scope_sql()
+        rows = db.query("SELECT doc FROM notification_logs WHERE user_id=? OR %s ORDER BY seq DESC LIMIT 50" % where,
+                        (req.user["sub"],) + args)
     else:
         rows = db.query("SELECT doc FROM notification_logs WHERE user_id=? ORDER BY seq DESC LIMIT 50",
                         (req.user["sub"],))

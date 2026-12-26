@@ -341,6 +341,27 @@ class Request:
         """permission co the gom nhieu quyen cach nhau bang |, chi can mot quyen."""
         return bool(self.user) and any(p in self.user["permissions"] for p in permission.split("|"))
 
+    # Pham vi du lieu: JWT co "branches" la None (toan he thong) hoac danh sach chi nhanh duoc giao.
+    # Danh sach rong thi khong thay gi. Quyen tra loi "duoc lam gi", pham vi tra loi "tren du lieu nao".
+    def in_scope(self, branch_id):
+        allowed = self.user["branches"]
+        return allowed is None or (branch_id is not None and branch_id in allowed)
+
+    def must_scope(self, branch_id):
+        if not self.in_scope(branch_id):
+            raise ApiError(403, "Dữ liệu này thuộc chi nhánh khác, ngoài phạm vi của bạn.")
+
+    def must_be_global(self, what):
+        if self.user["branches"] is not None:
+            raise ApiError(403, what + " dùng chung cho mọi chi nhánh, cần vai trò có phạm vi toàn hệ thống.")
+
+    def scope_sql(self):
+        """Dieu kien SQL loc theo cot branch_id, kem tham so."""
+        allowed = self.user["branches"]
+        if allowed is None:
+            return "1=1", ()
+        return "branch_id IN (%s)" % ",".join("?" * len(allowed)), tuple(allowed)
+
 
 # ================================================================ RBAC
 # Vai tro gom nhung quyen nao nam trong user_db va sua duoc tren trang Quan tri. JWT mang san danh sach
@@ -348,6 +369,8 @@ class Request:
 BASE_PERMISSIONS = ("profile:own", "booking:own", "payment:own", "notification:own")  # vai tro nao cung co
 STAFF_PERMISSIONS = ("report:view", "booking:all", "payment:all", "notification:all", "space:manage",
                      "branch:manage", "member:manage", "user:manage", "role:manage")
+# Du lieu cua ca he thong, khong thuoc chi nhanh nao: vai tro theo chi nhanh khong duoc nhan cac quyen nay
+GLOBAL_PERMISSIONS = ("branch:manage", "member:manage", "user:manage", "role:manage")
 
 
 class Server(ThreadingHTTPServer):
@@ -373,7 +396,7 @@ class App:
         auth = req.headers.get("Authorization") or ""
         if auth.startswith("Bearer "):
             req.user = jwt_decode(auth[7:])
-            if "permissions" not in req.user:
+            if "permissions" not in req.user or "branches" not in req.user:
                 raise ApiError(401, "Phiên đăng nhập kiểu cũ, cần đăng nhập lại.")
         if permission is not None:
             if not req.user:

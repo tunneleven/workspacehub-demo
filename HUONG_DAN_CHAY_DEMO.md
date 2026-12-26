@@ -51,16 +51,23 @@ Dừng: `docker compose down`. Thêm `-v` nếu muốn xóa cả dữ liệu.
 
 Mật khẩu chung: `Demo@123`. Mỗi tab trình duyệt giữ một phiên đăng nhập riêng, nên có thể mở sẵn mỗi tab một tài khoản.
 
-| Email | Vai trò | Hạng |
-|---|---|---|
-| member@wsh.vn | MEMBER | STANDARD |
-| gold@wsh.vn | MEMBER | GOLD |
-| manager@wsh.vn | SPACE_MANAGER | |
-| admin@wsh.vn | ADMIN | |
+| Email | Vai trò | Hạng | Chi nhánh quản lý |
+|---|---|---|---|
+| member@wsh.vn | MEMBER | STANDARD | |
+| gold@wsh.vn | MEMBER | GOLD | |
+| manager@wsh.vn | SPACE_MANAGER | | Hà Nội |
+| manager.hcm@wsh.vn | SPACE_MANAGER | | TP. Hồ Chí Minh |
+| admin@wsh.vn | ADMIN | | Toàn hệ thống |
 
-Trang *Quản trị* (tài khoản manager và admin) có menu bên trái: Tổng quan, Vận hành (Lịch phòng, Đơn đặt chỗ, Giao dịch), Cơ sở (Không gian, Dịch vụ, Chi nhánh); admin có thêm Hội viên (Danh sách, Hạng và ưu đãi) và Phân quyền (Tài khoản, Vai trò). Menu chỉ hiện mục mà vai trò có quyền. Khi chưa có đơn, bấm *Nạp đơn mẫu* ở Tổng quan để có 26 đơn mẫu (mã `MAU-xx`). *Làm mới dữ liệu* xóa các đơn này.
+Trang *Quản trị* (tài khoản manager và admin) có menu bên trái: Tổng quan, Vận hành (Lịch phòng, Đơn đặt chỗ, Giao dịch), Cơ sở (Không gian, Dịch vụ, Bảo trì, Chi nhánh); admin có thêm Hội viên (Danh sách, Hạng và ưu đãi) và Phân quyền (Tài khoản, Vai trò). Menu chỉ hiện mục mà vai trò có quyền. Khi chưa có đơn, bấm *Nạp đơn mẫu* ở Tổng quan để có 26 đơn mẫu (mã `MAU-xx`). *Làm mới dữ liệu* xóa các đơn này.
+
+Trang *Tổng quan* lọc được theo chi nhánh và thời gian (hôm nay, 7 hoặc 30 ngày qua, tháng này, 7 ngày tới, tự chọn). Doanh thu tính theo ngày thanh toán, số đơn theo ngày tạo, công suất theo ngày sử dụng.
 
 Ở trang *Dịch vụ*, giá 0đ là tiện ích có sẵn của phòng, có giá thì khách chọn thêm khi đặt chỗ (tính theo đơn hoặc theo giờ). Hạng thành viên và mã khuyến mãi chỉ giảm tiền phòng.
+
+Phân quyền gồm hai lớp. *Quyền* trả lời "được làm gì", *phạm vi dữ liệu* trả lời "trên dữ liệu nào". Mỗi vai trò có phạm vi toàn hệ thống hoặc theo chi nhánh; với vai trò theo chi nhánh, admin chọn một hoặc nhiều chi nhánh cho từng tài khoản ở trang *Tài khoản*. JWT mang danh sách chi nhánh, từng service tự lọc phòng, đơn, giao dịch, thông báo, phiếu bảo trì và báo cáo; sửa dữ liệu ngoài phạm vi trả về 403. Dữ liệu dùng chung (danh mục dịch vụ, danh sách chi nhánh, hội viên, tài khoản, vai trò) chỉ người có phạm vi toàn hệ thống sửa được. Admin cũng thêm, sửa, đặt lại mật khẩu và khóa tài khoản ở trang này; thay đổi có hiệu lực ngay. Phạm vi chi nhánh chỉ có ở bản Python.
+
+Ở trang *Bảo trì*, quản lý lập phiếu gồm phòng, thời gian và lý do. Màn hình liệt kê trước các đơn trùng giờ. Khi lập phiếu, Space Service phát `maintenance.scheduled`; Booking Service khóa khung giờ, hủy các đơn đó; Payment Service hoàn 100% đơn đã thanh toán; Notification Service báo khách kèm lý do. Hủy phiếu hoặc kết thúc sớm thì phòng nhận đơn lại ngay, nhưng đơn đã hủy không được khôi phục. Phòng đang có khách sử dụng thì không lập phiếu trùng giờ đó được. Phiếu bảo trì chỉ có ở bản Python; bản Spring Boot vẫn dùng trạng thái bật tắt.
 
 ## 4. Kịch bản demo 5 bước (bản Python)
 
@@ -77,7 +84,7 @@ Trước khi demo, tích **Chế độ trình bày** ở cuối trang. Khi tắt
 ## 5. Kiểm thử
 
 ```bash
-python3 demo-server/test_demo.py                       # 23 test đầu cuối, gồm TC-01 đến TC-06
+python3 demo-server/test_demo.py                       # 27 test đầu cuối, gồm TC-01 đến TC-06
 k6 run k6-concurrency-test.js                          # 50 người dùng đồng thời, cần cài k6
 cd spring-boot-microservices && mvn verify             # JUnit 5, Mockito, Testcontainers (cần JDK 17+, Maven, Docker)
 ```
@@ -95,7 +102,7 @@ Postman: import `WorkSpaceHub_Postman.json`, chạy *Đăng nhập* trước.
 | Factory Method | `payment-service/payment/gateway/` | `payment_service.py` |
 | Builder | `space-service/space/search/SpaceSearchCriteria.java` | `space_service.py` |
 | Observer | `notification-service/notification/NotificationService.java` | `notification_service.py` |
-| Phân quyền theo vai trò (RBAC) | `@PreAuthorize` ở các Controller | Vai trò và quyền lưu trong `user_db`, sửa ở trang *Vai trò*; mỗi API khai báo quyền cần có |
+| Phân quyền theo vai trò (RBAC) | `@PreAuthorize` ở các Controller | Vai trò và quyền lưu trong `user_db`, sửa ở trang *Vai trò*; mỗi API khai báo quyền cần có, dữ liệu lọc theo chi nhánh trong JWT |
 | API Gateway, JWT, rate limit | `api-gateway/` | `server.py` |
 | Chống trùng lớp 1: Redis Lock | `booking-service/booking/service/SlotLock.java` | `booking_service.py`, hàm `create` |
 | Chống trùng lớp 2: ràng buộc CSDL | `database/schema.sql`, `no_double_booking` | trigger `no_double_booking` |

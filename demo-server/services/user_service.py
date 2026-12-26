@@ -9,22 +9,27 @@ import time
 import unicodedata
 import uuid
 
-from common import (BASE_PERMISSIONS, STAFF_PERMISSIONS, ApiError, App, Database, infra, iso, jwt_encode, now,
-                    port_from_argv)
+from common import (BASE_PERMISSIONS, GLOBAL_PERMISSIONS, STAFF_PERMISSIONS, ApiError, App, Database, call_service,
+                    infra, iso, jwt_encode, now, port_from_argv)
 
 app = App("user-service")
 db = Database("user_db", """
 CREATE TABLE IF NOT EXISTS users(
   id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT NOT NULL, full_name TEXT NOT NULL,
-  role TEXT NOT NULL DEFAULT 'MEMBER', membership_tier TEXT NOT NULL DEFAULT 'STANDARD', created_at TEXT);
+  role TEXT NOT NULL DEFAULT 'MEMBER', membership_tier TEXT NOT NULL DEFAULT 'STANDARD', created_at TEXT,
+  status TEXT NOT NULL DEFAULT 'ACTIVE');
+CREATE TABLE IF NOT EXISTS user_branches(user_id TEXT NOT NULL, branch_id TEXT NOT NULL, PRIMARY KEY(user_id, branch_id));
 CREATE TABLE IF NOT EXISTS refresh_tokens(
   id TEXT PRIMARY KEY, user_id TEXT NOT NULL, token_hash TEXT UNIQUE NOT NULL, expires_at INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS roles(code TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL);
+CREATE TABLE IF NOT EXISTS roles(
+  code TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, scope TEXT NOT NULL DEFAULT 'BRANCH');
 CREATE TABLE IF NOT EXISTS role_permissions(
   role_code TEXT NOT NULL REFERENCES roles(code), permission TEXT NOT NULL, PRIMARY KEY(role_code, permission));
 CREATE TABLE IF NOT EXISTS membership_tiers(
   code TEXT PRIMARY KEY, name TEXT UNIQUE NOT NULL, discount_pct INTEGER NOT NULL, no_peak INTEGER NOT NULL);
 """)
+ADD_USER = ("INSERT OR IGNORE INTO users(id,email,password_hash,full_name,role,membership_tier,created_at) "
+            "VALUES(?,?,?,?,?,?,?)")
 ACCESS_TTL, REFRESH_TTL = 2 * 3600, 7 * 86400
 
 
@@ -43,15 +48,18 @@ def seed():
         ("00000000-0000-0000-0000-000000000001", "member@wsh.vn", "Thành viên thường", "MEMBER", "STANDARD"),
         ("00000000-0000-0000-0000-000000000002", "gold@wsh.vn", "Thành viên Gold", "MEMBER", "GOLD"),
         ("00000000-0000-0000-0000-000000000003", "manager@wsh.vn", "Quản lý chi nhánh", "SPACE_MANAGER", "STANDARD"),
+        ("00000000-0000-0000-0000-000000000005", "manager.hcm@wsh.vn", "Quản lý TP. Hồ Chí Minh", "SPACE_MANAGER", "STANDARD"),
         ("00000000-0000-0000-0000-000000000004", "admin@wsh.vn", "Quản trị hệ thống", "ADMIN", "STANDARD"),
     ]
     with db.tx() as con:
         for uid, email, name, role, tier in rows:
-            con.execute("INSERT OR IGNORE INTO users VALUES(?,?,?,?,?,?,?)",
-                        (uid, email, hash_password("Demo@123"), name, role, tier, iso(now())))
+            con.execute(ADD_USER, (uid, email, hash_password("Demo@123"), name, role, tier, iso(now())))
+        for n, branch in ((3, 1), (5, 3)):  # Ha Noi, TP. Ho Chi Minh
+            con.execute("INSERT OR IGNORE INTO user_branches VALUES(?,?)", (
+                "00000000-0000-0000-0000-00000000000%d" % n, "10000000-0000-0000-0000-00000000000%d" % branch))
         for code, name in (("MEMBER", "Thành viên"), ("SPACE_MANAGER", "Quản lý chi nhánh"),
                            ("ADMIN", "Quản trị viên")):
-            con.execute("INSERT OR IGNORE INTO roles VALUES(?,?)", (code, name))
+            con.execute("INSERT OR IGNORE INTO roles(code,name) VALUES(?,?)", (code, name))
         for p in ("report:view", "booking:all", "payment:all", "notification:all", "space:manage"):
             con.execute("INSERT OR IGNORE INTO role_permissions VALUES('SPACE_MANAGER',?)", (p,))
         con.execute("INSERT OR IGNORE INTO membership_tiers VALUES('STANDARD','Thường',0,0)")
@@ -63,10 +71,27 @@ def all_roles():
     granted = {}
     for r in db.query("SELECT * FROM role_permissions"):
         granted.setdefault(r["role_code"], set()).add(r["permission"])
-    return {r["code"]: {"code": r["code"], "name": r["name"], "locked": r["code"] in ("MEMBER", "ADMIN"),
-                        "permissions": list(BASE_PERMISSIONS) + [
-                            p for p in STAFF_PERMISSIONS if r["code"] == "ADMIN" or p in granted.get(r["code"], ())]}
-            for r in db.query("SELECT * FROM roles ORDER BY rowid")}
+    roles = {}
+    for r in db.query("SELECT * FROM roles ORDER BY rowid"):
+        # MEMBER chi co du lieu cua chinh minh nen khong co pham vi
+        code, scope = r["code"], {"ADMIN": "ALL", "MEMBER": None}.get(r["code"], r["scope"])
+        roles[code] = {"code": code, "name": r["name"], "scope": scope, "locked": code in ("MEMBER", "ADMIN"),
+                       "permissions": list(BASE_PERMISSIONS) + [
+                           p for p in STAFF_PERMISSIONS if code == "ADMIN" or p in granted.get(code, ())
+                           and (scope == "ALL" or p not in GLOBAL_PERMISSIONS)]}
+    return roles
+
+
+def all_assignments():
+    found = {}
+    for r in db.query("SELECT * FROM user_branches ORDER BY branch_id"):
+        found.setdefault(r["user_id"], []).append(r["branch_id"])
+    return found
+
+
+def references():
+    """Bang tra cuu dung chung khi dung quyen cho nhieu tai khoan."""
+    return all_roles(), all_tiers(), all_assignments()
 
 
 def all_tiers():
@@ -75,24 +100,26 @@ def all_tiers():
             for t in db.query("SELECT * FROM membership_tiers ORDER BY discount_pct, rowid")}
 
 
-def claims(u, roles=None, tiers=None):
+def claims(u, refs=None):
     """Phan phan quyen va uu dai trong JWT. Hang la uu dai cua khach, chi ap dung cho vai tro MEMBER."""
-    role, tiers = (roles or all_roles())[u["role"]], tiers or all_tiers()
-    return {"role": role["code"], "roleName": role["name"], "permissions": role["permissions"],
+    roles, tiers, assigned = refs or references()
+    role = roles[u["role"]]
+    return {"role": role["code"], "roleName": role["name"], "permissions": role["permissions"], "status": u["status"],
+            "branches": {"ALL": None, "BRANCH": assigned.get(u["id"], [])}.get(role["scope"], []),
             "membership": tiers[u["membership_tier"] if u["role"] == "MEMBER" else "STANDARD"]}
 
 
-def view(u, roles=None, tiers=None):
-    c = claims(u, roles, tiers)
+def view(u, refs=None):
+    c = claims(u, refs)
     return dict(c, id=u["id"], email=u["email"], fullName=u["full_name"], membershipTier=c["membership"]["code"])
 
 
 def apply_now(where, value):
     """JWT da cap con ghi quyen cu: Gateway doc khoa authz de ap dung ngay. Khoa song bang tuoi JWT."""
-    roles, tiers = all_roles(), all_tiers()
+    refs = references()
     try:
         for u in db.query("SELECT * FROM users WHERE %s=?" % where, (value,)):
-            infra("POST", "/redis/set", {"key": "authz:" + u["id"], "value": claims(u, roles, tiers), "ttl": ACCESS_TTL})
+            infra("POST", "/redis/set", {"key": "authz:" + u["id"], "value": claims(u, refs), "ttl": ACCESS_TTL})
     except OSError:
         pass  # Redis chet: thay doi co hieu luc khi JWT cu het han
 
@@ -115,16 +142,34 @@ def find(where, value):
 @app.route("POST", "/api/v1/auth/register")
 def register(req):
     email, password, name = req.need("email", "password", "fullName")
-    email = str(email).strip().lower()
-    if "@" not in email or len(str(password)) < 6:
-        raise ApiError(400, "Email không hợp lệ hoặc mật khẩu ngắn hơn 6 ký tự.")
-    if find("email", email):
+    # nguoi tu dang ky luon la MEMBER/STANDARD
+    return 201, issue_tokens(add_user(read_email(email), password, str(name), "MEMBER", []))
+
+
+def read_email(value, uid=None):
+    email = str(value).strip().lower()
+    if not re.fullmatch(r"[^@\s]+@[^@\s]+", email):
+        raise ApiError(400, "Email không hợp lệ.")
+    other = find("email", email)
+    if other and other["id"] != uid:
         raise ApiError(409, "Email đã được đăng ký.")
-    uid = str(uuid.uuid4())
-    with db.tx() as con:  # nguoi tu dang ky luon la MEMBER/STANDARD
-        con.execute("INSERT INTO users VALUES(?,?,?,?,?,?,?)",
-                    (uid, email, hash_password(str(password)), str(name), "MEMBER", "STANDARD", iso(now())))
-    return 201, issue_tokens(find("id", uid))
+    return email
+
+
+def read_password(value):
+    if len(str(value)) < 6:
+        raise ApiError(400, "Mật khẩu cần ít nhất 6 ký tự.")
+    return hash_password(str(value))
+
+
+def add_user(email, password, name, role, branch_ids):
+    uid, hashed = str(uuid.uuid4()), read_password(password)
+    with db.tx() as con:
+        if not con.execute(ADD_USER, (uid, email, hashed, name, role, "STANDARD", iso(now()))).rowcount:
+            raise ApiError(409, "Email đã được đăng ký.")
+        for b in branch_ids:
+            con.execute("INSERT INTO user_branches VALUES(?,?)", (uid, b))
+    return find("id", uid)
 
 
 @app.route("POST", "/api/v1/auth/login")
@@ -133,6 +178,8 @@ def login(req):
     u = find("email", str(email).strip().lower())
     if not u or not verify_password(str(password), u["password_hash"]):
         raise ApiError(401, "Sai email hoặc mật khẩu.")
+    if u["status"] == "LOCKED":
+        raise ApiError(403, "Tài khoản đã bị khóa. Liên hệ quản trị viên.")
     return issue_tokens(u)
 
 
@@ -145,7 +192,10 @@ def refresh(req):
         con.execute("DELETE FROM refresh_tokens WHERE token_hash=?", (digest,))
     if not row or row["expires_at"] < time.time():
         raise ApiError(401, "Refresh token không hợp lệ hoặc đã hết hạn.")
-    return issue_tokens(find("id", row["user_id"]))
+    u = find("id", row["user_id"])
+    if u["status"] == "LOCKED":
+        raise ApiError(401, "Tài khoản đã bị khóa.")
+    return issue_tokens(u)
 
 
 @app.route("GET", "/api/v1/users/me", "profile:own")
@@ -155,39 +205,95 @@ def me(req):
 
 @app.route("GET", "/api/v1/users", "user:manage")
 def list_users(req):
-    roles, tiers = all_roles(), all_tiers()
-    return [view(u, roles, tiers) for u in db.query("SELECT * FROM users ORDER BY created_at, email")]
+    refs = references()
+    return [view(u, refs) for u in db.query("SELECT * FROM users ORDER BY created_at, email")]
 
 
 @app.route("GET", "/api/v1/users/directory", "booking:all")
 def directory(req):
-    """Ten khach de nhan vien doi chieu voi don; khong kem vai tro hay hang."""
+    """Ten khach de nhan vien doi chieu voi don. Nhan vien chi nhanh chi thay khach tung dat o chi nhanh minh."""
+    allowed = req.user["branches"]
+    if allowed is not None:
+        try:
+            _, ids = call_service("booking-service", "GET", "/internal/bookings/customers?branchIds=" + ",".join(allowed))
+        except OSError:
+            raise ApiError(503, "Booking Service tạm thời không phản hồi.")
+        known = set(ids) | {req.user["sub"]}
     return [{"id": u["id"], "fullName": u["full_name"], "email": u["email"]}
-            for u in db.query("SELECT id, full_name, email FROM users")]
+            for u in db.query("SELECT id, full_name, email FROM users") if allowed is None or u["id"] in known]
+
+
+def read_branches(ids):
+    """Chi nhanh nam o Space Service nen phai hoi, khong doc cheo CSDL."""
+    if not isinstance(ids, list) or not ids:
+        raise ApiError(400, "Vai trò này quản lý theo chi nhánh, cần chọn ít nhất một chi nhánh.")
+    try:
+        _, known = call_service("space-service", "GET", "/api/v1/branches")
+    except OSError:
+        raise ApiError(503, "Chưa kiểm tra được chi nhánh vì Space Service không phản hồi.")
+    ids = set(map(str, ids))
+    if not ids <= {b["id"] for b in known}:
+        raise ApiError(400, "Có chi nhánh không tồn tại.")
+    return sorted(ids)
+
+
+def read_full_name(value):
+    name = str(value or "").strip()
+    if not 1 <= len(name) <= 80:
+        raise ApiError(400, "Họ tên cần từ 1 đến 80 ký tự.")
+    return name
+
+
+@app.route("POST", "/api/v1/users", "user:manage")
+def create_user(req):
+    email, password, name, code = req.need("email", "password", "fullName", "role")
+    role = all_roles().get(code)
+    if not role:
+        raise ApiError(400, "Vai trò không tồn tại.")
+    must_cover(req, role["permissions"])
+    branch_ids = read_branches(req.body.get("branchIds")) if role["scope"] == "BRANCH" else []
+    return 201, view(add_user(read_email(email), password, read_full_name(name), code, branch_ids))
 
 
 @app.route("PATCH", "/api/v1/users/{id}", "user:manage|member:manage")
 def update_user(req, uid):
-    u, roles = find("id", uid), all_roles()
+    u, roles, b = find("id", uid), all_roles(), req.body
     if not u:
         raise ApiError(404, "Không tìm thấy người dùng.")
-    role, tier = req.body.get("role", u["role"]), req.body.get("membershipTier", u["membership_tier"])
-    if role not in roles or tier not in all_tiers():
-        raise ApiError(400, "Vai trò hoặc hạng thành viên không tồn tại.")
-    if "role" in req.body:
+    role, tier, status = (b.get("role", u["role"]), b.get("membershipTier", u["membership_tier"]),
+                          b.get("status", u["status"]))
+    if role not in roles or tier not in all_tiers() or status not in ("ACTIVE", "LOCKED"):
+        raise ApiError(400, "Vai trò, hạng thành viên hoặc trạng thái không tồn tại.")
+    if set(b) - {"membershipTier"}:
         if not req.can("user:manage"):
-            raise ApiError(403, "Bạn không có quyền gán vai trò.")
-        if uid == req.user["sub"] and role != u["role"]:
-            raise ApiError(400, "Không thể tự đổi vai trò của chính mình.")
+            raise ApiError(403, "Bạn không có quyền sửa tài khoản.")
+        if uid == req.user["sub"] and (role != u["role"] or status != u["status"]):
+            raise ApiError(400, "Không thể tự đổi vai trò hoặc tự khóa tài khoản của chính mình.")
+        # dat lai mat khau hay doi email cung la chiem quyen, nen moi thay doi deu phai qua kiem tra nay
         must_cover(req, roles[u["role"]]["permissions"])
         must_cover(req, roles[role]["permissions"])
-    if "membershipTier" in req.body:
+    if "membershipTier" in b:
         if not req.can("member:manage"):
             raise ApiError(403, "Bạn không có quyền đổi hạng thành viên.")
         if role != "MEMBER":
             raise ApiError(400, "Hạng thành viên chỉ áp dụng cho tài khoản có vai trò Thành viên.")
-    with db.tx() as con:
-        con.execute("UPDATE users SET role=?, membership_tier=? WHERE id=?", (role, tier, uid))
+    by_branch = roles[role]["scope"] == "BRANCH"
+    branch_ids = read_branches(b.get("branchIds")) if by_branch and ("branchIds" in b or role != u["role"]) else None
+    name = read_full_name(b["fullName"]) if "fullName" in b else u["full_name"]
+    email = read_email(b["email"], uid) if "email" in b else u["email"]
+    password = read_password(b["password"]) if b.get("password") else u["password_hash"]
+    try:
+        with db.tx() as con:
+            con.execute("UPDATE users SET role=?, membership_tier=?, status=?, full_name=?, email=?, password_hash=? "
+                        "WHERE id=?", (role, tier, status, name, email, password, uid))
+            if branch_ids is not None or not by_branch:
+                con.execute("DELETE FROM user_branches WHERE user_id=?", (uid,))
+            for branch in branch_ids or []:
+                con.execute("INSERT INTO user_branches VALUES(?,?)", (uid, branch))
+            if status == "LOCKED" or password != u["password_hash"]:
+                con.execute("DELETE FROM refresh_tokens WHERE user_id=?", (uid,))
+    except sqlite3.IntegrityError:
+        raise ApiError(409, "Email đã được đăng ký.")
     apply_now("id", uid)
     return view(find("id", uid))
 
@@ -222,19 +328,23 @@ def list_roles(req):
     return [dict(r, users=used.get(r["code"], 0)) for r in all_roles().values()]
 
 
-def write_role(req, code):
-    name, wanted = read_name(req), req.body.get("permissions")
+def write_role(req, code, scope="BRANCH"):
+    name, wanted, scope = read_name(req), req.body.get("permissions"), req.body.get("scope", scope)
+    if scope not in ("ALL", "BRANCH"):
+        raise ApiError(400, "Phạm vi dữ liệu không hợp lệ.")
     if not isinstance(wanted, list) or not set(map(str, wanted)) <= set(BASE_PERMISSIONS + STAFF_PERMISSIONS):
         raise ApiError(400, "Danh sách quyền không hợp lệ.")
+    if scope == "BRANCH" and set(wanted) & set(GLOBAL_PERMISSIONS):
+        raise ApiError(400, "Quyền quản lý chi nhánh, hội viên, tài khoản và vai trò chỉ dành cho phạm vi toàn hệ thống.")
     must_cover(req, wanted)
     try:
         with db.tx() as con:
             if code:
-                con.execute("UPDATE roles SET name=? WHERE code=?", (name, code))
+                con.execute("UPDATE roles SET name=?, scope=? WHERE code=?", (name, scope, code))
                 con.execute("DELETE FROM role_permissions WHERE role_code=?", (code,))
             else:
                 code = make_code(name)
-                con.execute("INSERT INTO roles VALUES(?,?)", (code, name))
+                con.execute("INSERT INTO roles VALUES(?,?,?)", (code, name, scope))
             for p in set(wanted) & set(STAFF_PERMISSIONS):
                 con.execute("INSERT INTO role_permissions VALUES(?,?)", (code, p))
     except sqlite3.IntegrityError:
@@ -262,8 +372,7 @@ def create_role(req):
 
 @app.route("PUT", "/api/v1/users/roles/{code}", "role:manage")
 def update_role(req, code):
-    editable_role(req, code)
-    return write_role(req, code)
+    return write_role(req, code, editable_role(req, code)["scope"])
 
 
 @app.route("DELETE", "/api/v1/users/roles/{code}", "role:manage")
@@ -281,8 +390,8 @@ def delete_role(req, code):
 # =========================================================== Hang thanh vien
 @app.route("GET", "/api/v1/users/members", "member:manage")
 def list_members(req):
-    roles, tiers = all_roles(), all_tiers()
-    return [view(u, roles, tiers) for u in db.query("SELECT * FROM users WHERE role='MEMBER' ORDER BY created_at, email")]
+    refs = references()
+    return [view(u, refs) for u in db.query("SELECT * FROM users WHERE role='MEMBER' ORDER BY created_at, email")]
 
 
 @app.route("GET", "/api/v1/users/tiers", "member:manage")
@@ -349,8 +458,8 @@ def add_samples(req):
     """Khach cho don mau; mat khau ngau nhien nen khong dang nhap duoc."""
     with db.tx() as con:
         for uid, email, name in SAMPLE_USERS:
-            con.execute("INSERT OR IGNORE INTO users VALUES(?,?,?,?,'MEMBER','STANDARD',?)",
-                        (uid, email, hash_password(secrets.token_hex(16)), name, iso(now())))
+            con.execute(ADD_USER, (uid, email, hash_password(secrets.token_hex(16)), name, "MEMBER", "STANDARD",
+                                   iso(now())))
     return [u[0] for u in SAMPLE_USERS]
 
 
